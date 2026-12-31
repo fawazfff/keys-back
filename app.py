@@ -15,6 +15,15 @@ has the Wi-Fi and alarm code, the cleaner from two years ago, the sitter
 with a photo of your door code. Keys Back makes every lend expire by
 itself.
 
+It also carries the integrated Last Price market module (haggle.py,
+adapted from the shared haggle engine): Mama Last Price sets the cleaning
+fee / deposit at ₦25,000, you haggle her down (Deepgram voice when the
+connector is live, typed haggle as a labelled demo fallback), and DEAL
+locks the agreed fee onto the key board and into the house notebook. Her
+floor is guarded in code and never sent to the client. Keys Back shares
+its Sprite with the standalone Last Price game, which the shared launcher
+proxies at /last-price; this app's own paths stay root-relative.
+
 Honest scope: seeded demo house, invented codes, labelled everywhere.
 WorkOS is reached through a Sprites custom API connector, a small
 hand-written wrapper (workos_client.py); there is no native WorkOS
@@ -34,11 +43,14 @@ import re
 import secrets
 import threading
 import time
+import urllib.error
+import urllib.request
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+import haggle
 import policy
 import workos_client
 
@@ -138,9 +150,64 @@ class KeysBack:
         if self.state_path.exists():
             try:
                 state = json.loads(self.state_path.read_text())
-                if isinstance(state.get("keys"), list):
+                if isinstance(state, dict) and isinstance(state.get("keys"), list):
+                    # Drop/repair malformed keys: one bad record on disk
+                    # must not 500 the whole board forever.
+                    clean = []
+                    for key in state["keys"]:
+                        if not isinstance(key, dict):
+                            continue
+                        if key.get("role") not in policy.ROLE_PRESETS:
+                            key["role"] = "custom"
+                        key["resources"] = [r for r in key.get("resources", [])
+                                            if r in policy.RESOURCES
+                                            and r not in policy.NEVER_LENT] \
+                            if isinstance(key.get("resources"), list) else []
+                        for field, fallback in (
+                                ("id", "key-" + uuid.uuid4().hex[:10]),
+                                ("person", "Someone"), ("email", ""),
+                                ("starts_on", dt.date.today().isoformat()),
+                                ("ends_on", dt.date.today().isoformat()),
+                                ("status", "lent"), ("note", ""),
+                                ("workos_action", ""), ("created_by", "")):
+                            if not isinstance(key.get(field), str) or not key[field]:
+                                key[field] = fallback
+                        if key["status"] not in ("lent", "expired", "revoked"):
+                            key["status"] = "lent"
+                        try:
+                            dt.date.fromisoformat(key["starts_on"])
+                            dt.date.fromisoformat(key["ends_on"])
+                        except ValueError:
+                            continue
+                        clean.append(key)
+                    state["keys"] = clean
+                    state.setdefault("house_name", "14 Maple Terrace (demo house)")
+                    state.setdefault("owner_name", "Sam (owner)")
+                    if not isinstance(state.get("clock_offset_days"), int) \
+                            or isinstance(state.get("clock_offset_days"), bool):
+                        state["clock_offset_days"] = 0
+                    state["clock_offset_days"] = max(
+                        -365, min(3650, state["clock_offset_days"]))
                     state.setdefault("clock_offset_days", 0)
                     state.setdefault("last_take_back", None)
+                    lp = state.get("last_price")
+                    if not (isinstance(lp, dict)
+                            and isinstance(lp.get("price"), (int, float))
+                            and lp.get("status") in ("haggling", "deal", "closed")):
+                        state["last_price"] = haggle.new_fee()
+                    else:  # backfill fields added after first boot
+                        for field, value in haggle.new_fee().items():
+                            lp.setdefault(field, value)
+                        lp["price"] = haggle.guard_price(
+                            lp, lp["price"]) if isinstance(
+                                lp.get("floor_price"), (int, float)) else lp["price"]
+                        if not isinstance(lp.get("history"), list):
+                            lp["history"] = []
+                        if not isinstance(lp.get("used_categories"), dict):
+                            lp["used_categories"] = {}
+                        for f in ("patience", "round"):
+                            if not isinstance(lp.get(f), (int, float)):
+                                lp[f] = 100 if f == "patience" else 0
                     for key in state["keys"]:  # backfill pre-role-map keys
                         for field, value in _role_fields(
                                 key.get("role", "custom"),
@@ -154,6 +221,7 @@ class KeysBack:
                  "owner_name": "Sam (owner)",
                  "clock_offset_days": 0,
                  "last_take_back": None,
+                 "last_price": haggle.new_fee(),
                  "keys": seed_keys(dt.date.today())}
         self.state = state
         self._save_state()
@@ -176,8 +244,14 @@ class KeysBack:
             os.fsync(fh.fileno())
         return entry
 
-    def audit_entries(self, limit: int = 50) -> list[dict]:
+    def audit_count(self) -> int:
         if not self.audit_path.exists():
+            return 0
+        with open(self.audit_path, encoding="utf-8") as fh:
+            return sum(1 for _ in fh)
+
+    def audit_entries(self, limit: int = 50) -> list[dict]:
+        if limit <= 0 or not self.audit_path.exists():
             return []
         out = []
         for line in self.audit_path.read_text(encoding="utf-8").splitlines()[-limit:]:
@@ -293,6 +367,7 @@ class KeysBack:
                     "clock_offset_days": int(self.state.get("clock_offset_days", 0)),
                     "keys": keys,
                     "last_take_back": self.state.get("last_take_back"),
+                    "last_price": self._last_price_view_locked(),
                     "keys_out": sum(1 for k in keys if k["status_now"] == "active"),
                     "keys_back": sum(1 for k in keys
                                      if k["status_now"] in ("expired", "revoked"))}
@@ -312,22 +387,41 @@ class KeysBack:
                                     k["ends_on"]))
         return matches[0]
 
-    def lend(self, person: str, email: str, role: str, resources: list[str],
-             starts_on: str, ends_on: str, note: str, actor: str) -> tuple[int, dict]:
-        person, email = (person or "").strip()[:60], (email or "").strip().lower()
+    def lend(self, person, email, role, resources,
+             starts_on, ends_on, note, actor: str) -> tuple[int, dict]:
+        if resources is None:
+            resources = []
+        if not all(isinstance(v, str) for v in
+                   (person, email, role, starts_on, ends_on)) \
+                or not isinstance(resources, list) \
+                or not all(isinstance(r, str) for r in resources) \
+                or not (note is None or isinstance(note, str)):
+            return 400, {"error": "That lend form arrived mangled. "
+                                  "Name, email, rooms and dates, plainly."}
+        resources = list(dict.fromkeys(resources))  # dedupe, keep order
+        person, email = person.strip()[:60], email.strip().lower()[:254]
         if not person:
             return 400, {"error": "Whose key is it? Add a name."}
         if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
             return 400, {"error": "That email does not look like an email. "
                                   "WorkOS sends the invitation there."}
-        problem = policy.validate_lend(role, resources, starts_on, ends_on)
-        if problem:
-            return 400, {"error": problem}
         try:
             start = dt.date.fromisoformat(starts_on)
             end = dt.date.fromisoformat(ends_on)
         except ValueError:
             return 400, {"error": "Dates must be YYYY-MM-DD."}
+        problem = policy.validate_lend(role, resources, starts_on, ends_on)
+        if problem:
+            return 400, {"error": problem}
+        if end < self.today():
+            return 400, {"error": "That key would already be back: its last "
+                                  "day has passed. Pick a last day from "
+                                  "today onwards."}
+        if (end - self.today()).days > MAX_LEND_DAYS:
+            return 400, {"error": "A spare key can be lent at most "
+                                  f"{MAX_LEND_DAYS} days ahead (WorkOS "
+                                  "invitations expire in 1-30 days). Lend "
+                                  "it nearer the day."}
         if (end - start).days + 1 > MAX_LEND_DAYS:
             return 400, {"error": f"A spare key runs at most {MAX_LEND_DAYS} days "
                                   "(WorkOS invitations expire in 1-30 days). "
@@ -371,7 +465,7 @@ class KeysBack:
                     # membership when they pick the key up by signing in.
                     invite = workos_client.send_invitation(
                         email, borrower_role,
-                        expires_in_days=(end - dt.date.today()).days + 1)
+                        expires_in_days=(end - self.today()).days + 1)
                     key["workos_invitation_id"] = invite.get("id")
                     key["workos_role_assignment"] = (
                         "WorkOS invitation sent with role "
@@ -481,7 +575,8 @@ class KeysBack:
                        f"assigned: {', '.join(roles)}", key)
             return {"linked": True, "roles_assigned": True, "roles": roles}
 
-    def ask(self, email: str | None, is_owner: bool, question: str) -> dict:
+    def ask(self, email: str | None, is_owner: bool, question) -> dict:
+        question = str(question or "")[:500]
         """The agent answers from the house manual, filtered by the key
         the asker actually holds right now."""
         with self.lock:
@@ -510,12 +605,75 @@ class KeysBack:
             return {"answer": f"Sorry — {reason}", "resource": resource,
                     "allowed": False, "reason": reason}
 
+    # ---------- Last Price market module ----------
+    def _last_price_view_locked(self) -> dict:
+        """Client-safe haggle state for the board: agreed/current fee,
+        never Mama's floor. Voice labelling is honest about which input
+        is live right now."""
+        view = haggle.public_view(self.state["last_price"])
+        view["deepgram_configured"] = deepgram_configured()
+        view["deepgram_voice_blocked"] = deepgram_voice_blocked()
+        view["voice_mode"] = (
+            "deepgram_live" if deepgram_configured()
+            and not deepgram_voice_blocked() else "typed_demo_fallback")
+        if deepgram_voice_blocked():
+            view["voice_note"] = DEEPGRAM_BLOCKED_NOTE
+        view["typed_haggle"] = "labelled demo fallback"
+        view["standalone_path"] = "/last-price"
+        return view
+
+    def _record_last_price_deal_locked(self, result: dict, actor: str) -> None:
+        """DEAL locks the agreed fee: it is already in persisted state
+        (house.json via _save_state); this writes the dated notebook line
+        that proves it, exactly once per deal."""
+        game = self.state["last_price"]
+        if result.get("status") != "deal" or game.get("_deal_recorded"):
+            return
+        game["_deal_recorded"] = True
+        self.audit("last_price_deal", actor,
+                   f"DEAL locked: Mama Last Price agreed the cleaning "
+                   f"fee/deposit at ₦{result['price']:,} (opened at "
+                   f"₦{result['start_price']:,}, saved "
+                   f"₦{result['start_price'] - result['price']:,}); "
+                   "agreed fee recorded on the key board")
+
+    def haggle_fee(self, text: str, actor: str,
+                   input_mode: str = "typed_demo_fallback") -> tuple[int, dict]:
+        """One haggle round with Mama over the cleaning fee/deposit."""
+        text = str(text or "")[:2000]
+        actor = str(actor or "guest").strip()[:40] or "guest"
+        with self.lock:
+            self._sweep_locked()
+            result = haggle.haggle(self.state["last_price"], text, actor)
+            if not result.get("ok"):
+                status = 400 if not (text or "").strip() else 409
+                return status, {**result, "input_mode": input_mode,
+                                "last_price": self._last_price_view_locked()}
+            self._record_last_price_deal_locked(result, actor)
+            self._save_state()  # persist price/agreed fee across sleeps
+            return 200, {**result, "input_mode": input_mode,
+                         "last_price": self._last_price_view_locked()}
+
+    def haggle_deal(self, actor: str) -> tuple[int, dict]:
+        """DEAL button: lock the agreed fee at Mama's current price."""
+        with self.lock:
+            self._sweep_locked()
+            result = haggle.accept_deal(self.state["last_price"], actor)
+            if not result.get("ok"):
+                return 409, {**result,
+                             "last_price": self._last_price_view_locked()}
+            self._record_last_price_deal_locked(result, actor)
+            self._save_state()
+            return 200, {**result,
+                         "last_price": self._last_price_view_locked()}
+
     def reset_demo(self, actor: str) -> dict:
         with self.lock:
             self.state = {"house_name": self.state["house_name"],
                           "owner_name": self.state["owner_name"],
                           "clock_offset_days": 0,
                           "last_take_back": None,
+                          "last_price": haggle.new_fee(),
                           "keys": seed_keys(dt.date.today())}
             self._save_state()
             self.audit("demo_reset", actor,
@@ -549,9 +707,106 @@ def read_session(cookie_header: str) -> dict | None:
                 data = json.loads(base64.urlsafe_b64decode(payload))
             except ValueError:
                 return None
-            if data.get("exp", 0) > time.time():
+            if isinstance(data.get("exp"), (int, float)) \
+                    and data["exp"] > time.time():
                 return data
     return None
+
+
+# ---------- Deepgram voice for the Last Price module ----------
+# Same Sprites connector gateway shape as the standalone Last Price app:
+# the key stays in the connector, only DEEPGRAM_CONNECTION_ID is read here.
+# Without it, typed haggle is the labelled demo fallback and no Deepgram
+# call is faked. Env is read per call so tests (and a connector going live
+# on the shared Sprite) need no restart-time constants.
+def deepgram_configured() -> bool:
+    return bool(_env("DEEPGRAM_CONNECTION_ID"))
+
+
+def deepgram_voice_blocked() -> bool:
+    """Operator-labelled verified blocker: the Deepgram connector's
+    access prefix is 'last-price' but this Sprite is named 'keys-back',
+    so the gateway answers 403 "sprite name must start with
+    'last-price'". The connection id is wired anyway so one dashboard
+    edit (connector access prefix last-price -> keys-back, or add
+    keys-back) plus unsetting DEEPGRAM_VOICE_BLOCKED makes voice live.
+    Until then typed haggle is the labelled demo fallback and evidence
+    says voice is blocked, never that it is live."""
+    return deepgram_configured() and _env(
+        "DEEPGRAM_VOICE_BLOCKED").strip().lower() in ("1", "true", "yes")
+
+
+DEEPGRAM_BLOCKED_NOTE = (
+    "Deepgram voice is blocked: the connector access prefix is "
+    "'last-price' but this Sprite is 'keys-back' (gateway 403: sprite "
+    "name must start with 'last-price'). Typed haggle is the labelled "
+    "demo fallback until the connector prefix is changed to keys-back "
+    "(or keys-back is added) in the dashboard.")
+
+
+def _deepgram_gateway(path: str) -> str:
+    base = _env("GATEWAY_BASE",
+                default="http://sprite.internal/v1/gateway").rstrip("/")
+    return f"{base}/deepgram/{_env('DEEPGRAM_CONNECTION_ID')}{path}"
+
+
+def deepgram_stt(audio_bytes: bytes, content_type: str | None) -> str:
+    """Transcribe haggle audio via the Deepgram connector, or raise."""
+    model = _env("DEEPGRAM_STT_MODEL", default="nova-3")
+    req = urllib.request.Request(
+        _deepgram_gateway(f"/v1/listen?model={model}&smart_format=true&punctuate=true"),
+        data=audio_bytes, method="POST",
+        headers={"Content-Type": content_type or "audio/webm"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            payload = json.loads(resp.read().decode("utf-8", "replace"))
+    except urllib.error.HTTPError as exc:
+        raise RuntimeError(f"Deepgram STT returned HTTP {exc.code}") from exc
+    except Exception as exc:
+        raise RuntimeError(f"Deepgram STT unreachable: {exc}") from exc
+    try:
+        transcript = payload["results"]["channels"][0]["alternatives"][0][
+            "transcript"].strip()
+    except (KeyError, IndexError, TypeError) as exc:
+        raise RuntimeError("Deepgram STT returned no transcript") from exc
+    if not transcript:
+        raise RuntimeError("Mama no hear you — speak again, louder small")
+    return transcript
+
+
+def deepgram_tts(text: str) -> tuple[bytes | None, str | None]:
+    """Mama's voice via Deepgram; (None, None) on failure, never faked."""
+    model = _env("DEEPGRAM_TTS_MODEL", default="aura-2-thalia-en")
+    req = urllib.request.Request(
+        _deepgram_gateway(f"/v1/speak?model={model}"),
+        data=json.dumps({"text": text}).encode(), method="POST",
+        headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return resp.read(), resp.headers.get("Content-Type", "audio/mpeg")
+    except Exception:
+        return None, None
+
+
+def attach_voice(result: dict) -> dict:
+    """Add Mama's Deepgram voice to a haggle result when the connector is
+    live; otherwise label the typed demo fallback plainly."""
+    if deepgram_voice_blocked():
+        result["voice_mode"] = "typed_demo_fallback"
+        result["voice_note"] = DEEPGRAM_BLOCKED_NOTE
+    elif deepgram_configured() and result.get("reply"):
+        audio, mime = deepgram_tts(result["reply"])
+        if audio:
+            result["audio_b64"] = base64.b64encode(audio).decode()
+            result["audio_mime"] = mime
+            result["voice_mode"] = "deepgram_tts"
+        else:
+            result["voice_mode"] = "deepgram_tts_failed"
+            result["voice_note"] = ("Deepgram TTS failed — read Mama's "
+                                    "reply on screen (labelled fallback)")
+    else:
+        result["voice_mode"] = "typed_demo_fallback"
+    return result
 
 
 def evidence() -> dict:
@@ -563,24 +818,35 @@ def evidence() -> dict:
         "mode": workos_client.mode(),  # "workos" (real) or "demo" (PIN)
         "workos_integration": "WorkOS via a Sprites custom API connector: "
                               "a hand-written wrapper (workos_client.py) "
-                              "around the public WorkOS REST API. There is "
-                              "no native WorkOS connector in this setup, "
-                              "and this build does not claim the WorkOS "
-                              "key stays off the Sprite (see README).",
+                              "around the public WorkOS REST API, reached "
+                              "through the connector gateway which injects "
+                              "the API key. There is no native WorkOS "
+                              "connector in this setup (see README).",
         "native_sprites_workos_connector": False,
+        "workos_gateway_mode": workos_client.gateway_mode(),
+        "workos_connection_configured": bool(workos_client.connection_id()),
         "workos_api_key_configured": bool(workos_client.api_key()),
         "workos_client_id_configured": bool(workos_client.client_id()),
         "workos_org_configured": bool(workos_client.org_id()),
-        "workos_api_base": workos_client.api_base(),
-        "secret_location": "server environment only; never sent to the browser"
-                           if workos_client.api_key() else "not configured (demo PIN)",
+        # Connection id redacted: evidence never prints connector ids.
+        "workos_api_base": workos_client.api_base().replace(
+            workos_client.connection_id(), "<connection_id>")
+        if workos_client.connection_id() else workos_client.api_base(),
+        "workos_known_blockers": workos_client.known_blockers(),
+        "secret_location": (
+            "WorkOS API key lives in the Sprites custom API connector; "
+            "no real WorkOS key is in this Sprite's environment"
+            if workos_client.gateway_mode() else
+            "server environment only; never sent to the browser"
+            if workos_client.api_key() else "not configured (demo PIN)"),
         "owner_allowlist_configured": bool(_env("KEYS_BACK_OWNER_EMAILS")),
         "seeded_demo_house": True,
         "today_on_board": board["today"],
         "clock_offset_days": board["clock_offset_days"],
         "keys_out_now": board["keys_out"],
         "keys_back": board["keys_back"],
-        "audit_entries": len(HOUSE.audit_entries(limit=100000)),
+        "audit_entries": HOUSE.audit_count(),
+        "pages": ["/", "/rooms", "/lend", "/haggle-fee", "/notebook"],
         "never_lent": sorted(policy.NEVER_LENT),
         "role_presets": policy.ROLE_PRESETS,
         "rooms_mapped_to_workos_roles": True,
@@ -593,6 +859,36 @@ def evidence() -> dict:
                            "(sessions revoked) or revokes the invitation",
         "local_fallback_labelled": True,
         "last_take_back": board["last_take_back"],
+        "last_price": {
+            "module": "Last Price market module (integrated into Keys Back)",
+            "integrated": True,
+            "seller": board["last_price"]["seller"],
+            "item_name": board["last_price"]["item_name"],
+            "start_price": board["last_price"]["start_price"],
+            "current_price": board["last_price"]["price"],
+            "status": board["last_price"]["status"],
+            "agreed_fee": board["last_price"]["agreed_fee"],
+            "agreed_at": board["last_price"]["agreed_at"],
+            "saved": board["last_price"]["saved"],
+            "floor_guard": "enforced in haggle.py guard_price(); the floor "
+                           "value is never sent to the client",
+            "deepgram_configured": deepgram_configured(),
+            "deepgram_voice_blocked": deepgram_voice_blocked(),
+            "voice": (DEEPGRAM_BLOCKED_NOTE if deepgram_voice_blocked()
+                      else "Deepgram voice (STT+TTS via the Sprites "
+                           "connector gateway) when DEEPGRAM_CONNECTION_ID "
+                           "is configured; typed haggle is a labelled "
+                           "demo fallback"),
+            "typed_haggle": "labelled demo fallback",
+            "endpoints": ["POST /api/haggle", "POST /api/haggle/deal",
+                          "POST /api/haggle/voice"],
+            "shared_sprite": "Keys Back and the standalone Last Price game "
+                             "share one Sprite via the shared-launcher "
+                             "proxy: Keys Back at /, standalone Last Price "
+                             "at /last-price. This integrated module lives "
+                             "in Keys Back and its paths stay root-relative.",
+            "standalone_path": "/last-price",
+        },
         "real_locks_or_codes": False,
     }
 
@@ -600,7 +896,17 @@ def evidence() -> dict:
 PAGE = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Keys Back — lend a spare key, your agent takes it back</title>
+<title>__TITLE__</title>
+<meta name="description" content="__DESC__">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Keys Back">
+<meta property="og:title" content="__TITLE__">
+<meta property="og:description" content="__DESC__">
+<meta property="og:url" content="https://keys-back-cav23.sprites.app__PATH__">
+<meta property="og:image" content="https://keys-back-cav23.sprites.app/og.svg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#2f6b4f">
 <style>
 :root{--ink:#26332b;--muted:#758078;--bg:#f4f1e9;--card:#fffdf8;--line:#e6dfd0;
 --green:#2f6b4f;--green-soft:#dce9dc;--red:#b03a2a;--amber:#8a6414;--amber-soft:#f4e7c8;
@@ -758,8 +1064,65 @@ border-radius:50%;background:var(--green)}
 background:var(--line)}
 .audit div:last-child{padding-bottom:2px}
 .audit div:last-child::after{display:none}
+/* --- Last Price haggle card --- */
+.haggle{background:var(--butter);border-color:#e3d3a4}
+.haggle .price-row{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:4px 0 10px}
+.haggle .price{font-size:34px;font-weight:850;letter-spacing:-.5px}
+.haggle .opened{font-size:13px;color:#6b5a26}
+.haggle .agreed{display:none;background:var(--green);color:#f7f5ee;border-radius:18px;
+padding:13px 16px;font-size:15.5px;line-height:1.5;margin-bottom:12px}
+.haggle .agreed.show{display:block}
+#haggle-reply{font-size:15px;line-height:1.6;background:var(--card);border-radius:18px;
+padding:14px 16px;min-height:52px}
+.haggle .row{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:10px}
+.haggle .btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.haggle .dealbtn{background:var(--red);border-color:var(--red);color:#fff7f2;
+font-weight:850;letter-spacing:.6px;padding:13px 20px}
+.haggle .dealbtn:disabled{opacity:.45}
+.haggle .micbtn{font-weight:700}
+.haggle .micbtn.recording{background:var(--red);color:#fff;border-color:var(--red)}
+.haggle .fallback-tag{display:inline-block;background:#fff3d6;border:1px dashed #c9a94e;
+color:#6b5a26;font-size:11.5px;font-weight:750;padding:3px 9px;border-radius:99px}
+.agreed-strip{display:none;margin-top:10px;background:var(--green-soft);color:#234534;
+border-radius:18px;padding:11px 15px;font-size:14px;line-height:1.5}
+.agreed-strip.show{display:block}
 footer{font-size:13px;color:var(--muted);line-height:1.6}
 footer button{padding:9px 14px;font-size:13px;margin-top:10px}
+/* --- multi-page nav + motion (smooth, never showy) --- */
+@view-transition{navigation:auto}
+nav.pages{display:flex;gap:6px;flex-wrap:wrap;padding:4px 2px 8px}
+main>*{min-width:0}
+.glance{grid-template-columns:repeat(3,minmax(0,1fr))}
+.members{max-width:100%}
+nav.pages::-webkit-scrollbar{display:none}
+nav.pages a{flex:none;text-decoration:none;color:var(--ink);font-weight:700;font-size:14px;padding:9px 15px;border-radius:99px;border:1px solid var(--line);background:var(--card);transition:transform .18s ease,background .18s ease,color .18s ease,box-shadow .18s ease}
+nav.pages a:hover{transform:translateY(-2px);box-shadow:0 4px 12px rgba(60,55,35,.12)}
+nav.pages a:active{transform:scale(.96)}
+nav.pages a.active{background:var(--green);border-color:var(--green);color:#f7f5ee}
+nav.pages a.cross{background:var(--butter);border-color:#e3d3a4}
+main>*{animation:rise .45s ease both}
+main>*:nth-child(3){animation-delay:.04s}main>*:nth-child(4){animation-delay:.08s}
+main>*:nth-child(5){animation-delay:.12s}main>*:nth-child(6){animation-delay:.16s}
+@keyframes rise{from{opacity:.3;transform:translateY(10px)}to{opacity:1;transform:none}}
+.card,.key,.member{transition:transform .18s ease,box-shadow .18s ease}
+.card:hover,.key:hover,.member:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(60,55,35,.1)}
+button{transition:transform .15s ease,opacity .15s ease}
+button:hover:not(:disabled){transform:translateY(-1px)}
+button:disabled{opacity:.55;cursor:wait}
+.page-head h2{font-size:28px;line-height:1.15;margin:2px 0 8px;letter-spacing:-.5px}
+.page-head p{margin:0;font-size:15.5px;line-height:1.55;color:#4c5a50;max-width:34em}
+#toast{position:fixed;left:50%;bottom:18px;transform:translate(-50%,160%);visibility:hidden;max-width:min(92vw,520px);background:var(--ink);color:#f7f5ee;border-radius:16px;padding:13px 17px;font-size:14.5px;line-height:1.5;box-shadow:0 10px 30px rgba(0,0,0,.25);opacity:0;transition:transform .3s ease,opacity .3s ease;z-index:50;pointer-events:none}
+#toast.show{transform:translate(-50%,0);opacity:1;visibility:visible}
+.patiencebar{height:12px;border-radius:99px;background:#e9dcb8;overflow:hidden;margin-top:8px}
+.patiencebar>div{height:100%;background:var(--green);border-radius:99px;transition:width .6s ease}
+.haggle .price{display:inline-block}
+.haggle .price.pop{animation:pricepop .45s ease}
+@keyframes pricepop{35%{transform:scale(1.12) rotate(-1.5deg);color:var(--red)}}
+.cta-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.cta-row a{display:inline-block;text-decoration:none;font-weight:750;border-radius:99px;padding:12px 18px;background:var(--green);color:#f7f5ee;transition:transform .15s ease}
+.cta-row a.alt{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.cta-row a:hover{transform:translateY(-2px)}
+@media(prefers-reduced-motion:reduce){main>*,.hero .bigstamp,.haggle .price.pop{animation:none}*{transition:none!important}}
 @media(max-width:520px){.grid2{grid-template-columns:1fr}
 .clock{grid-template-columns:1fr 1fr}.clock .meta{grid-column:1/-1}
 .greeting h2{font-size:27px}}
@@ -773,18 +1136,22 @@ footer button{padding:9px 14px;font-size:13px;margin-top:10px}
  <div class="today" id="todaymeta"></div>
 </div>
 
+<nav class="pages" aria-label="Keys Back pages">__NAV__</nav>
+<div class="page-head" id="pagehead">__PAGEHEAD__</div>
+<!--page:board-->
 <div class="greeting">
  <h2>Lend a spare key.<br>Your agent takes it back.</h2>
  <p>For the cat sitter, the cleaner, a guest — only the rooms they need,
  only until Sunday. On Monday the spare key comes back by itself.</p>
 </div>
-
+<!--/page-->
 <div class="banner" id="banner">Checking the house…</div>
-
+<!--page:board-->
 <section class="hero" id="hero" aria-live="polite"></section>
 
 <section aria-label="Home at a glance">
  <div class="glance" id="glance"></div>
+ <div class="agreed-strip" id="agreedstrip" aria-live="polite"></div>
 </section>
 
 <section aria-label="People with spare keys">
@@ -794,6 +1161,11 @@ footer button{padding:9px 14px;font-size:13px;margin-top:10px}
  <div class="hooks" id="hooks"></div>
 </section>
 
+<section class="card" id="pincard-board"><h2>Owner actions</h2>
+<p class="sub">Taking a key back early (and fast-forwarding the calendar) is owner-only. In this demo house the owner's PIN stands in for signing in; it is remembered on this tab as you move between pages.</p>
+<div class="authbox"></div><p class="meta" id="msg-board"></p></section>
+<!--/page-->
+<!--page:rooms-->
 <section aria-label="Rooms in this house">
  <div class="sec-head"><h2>Rooms in this house</h2>
  <span class="meta">who can open what, right now</span></div>
@@ -812,22 +1184,52 @@ spare key, and no others. Try asking about Miso, then the alarm code.</p>
 <label id="aslabel">Who's asking?
 <select id="as"></select></label>
 <div class="askrow" style="margin-top:10px">
-<input id="question" placeholder="e.g. How do I feed Miso? / What's the alarm code?">
+<input id="question" maxlength="500" placeholder="e.g. How do I feed Miso? / What's the alarm code?">
 <button class="primary" id="askbtn" type="button">Ask</button></div>
 <div id="answer" style="margin-top:10px">The agent keeps the house manual.
 It answers for the rooms on your spare key, and no others.</div></section>
 
+<!--/page-->
+<!--page:haggle-->
+<section class="card haggle" id="hagglecard"><h2>Haggle the deposit / cleaning fee</h2>
+<p class="sub">Mama Last Price sets the fee for this house — the Last Price
+market module, built into Keys Back. Haggle her down, then press DEAL:
+the agreed fee locks onto this key board and into the house notebook.
+Her floor is guarded in code; she will not cross it for any argument.</p>
+<div class="price-row"><span class="price" id="haggle-price">₦25,000</span>
+<span class="opened" id="haggle-opened">Mama opened at ₦25,000</span>
+<span class="pill scheduled-p" id="haggle-status">HAGGLING</span></div>
+<div class="agreed" id="haggle-agreed" aria-live="polite"></div>
+<div id="haggle-reply">Mama Last Price is waiting…</div>
+<div class="patiencebar" aria-hidden="true"><div id="haggle-patience" style="width:100%"></div></div>
+<p class="meta" id="haggle-meta" style="margin:8px 0 0"></p>
+<div class="btnrow">
+<button class="micbtn" id="haggle-mic" type="button">Talk to Mama (Deepgram voice)</button>
+<button class="dealbtn" id="haggle-deal" type="button">DEAL — lock this fee</button>
+</div>
+<p class="meta" id="haggle-voicenote" style="margin:8px 0 0"></p>
+<div style="margin-top:12px"><span class="fallback-tag">DEMO FALLBACK — typed haggle</span>
+<div class="row"><input id="haggle-text" maxlength="2000"
+ placeholder="e.g. Mama abeg, I be regular customer, the flat small and I go leave am tidy — 18k?">
+<button class="primary" id="haggle-send" type="button">Haggle</button></div>
+<p class="meta" style="margin:8px 0 0">Typing is the labelled demo fallback.
+When the Deepgram connector is live on this Sprite, talk to Mama instead and
+she answers in her own voice. The full standalone Last Price game shares this
+Sprite at <a href="/last-price/"><b>/last-price</b></a>.</p></div></section>
+
+<!--/page-->
+<!--page:lend-->
 <section class="card"><h2>Lend a spare key <span class="meta">(owner)</span></h2>
 <p class="sub">Pick the person, pick their rooms, pick the last day.
 The agent takes the key back after that day, by itself.</p>
 <form id="lend">
 <div class="grid2">
-<label>Name<input id="l-person" placeholder="e.g. Ana M." required></label>
+<label>Name<input id="l-person" maxlength="60" placeholder="e.g. Ana M." required></label>
 <label>Their email (where their invite goes)<input id="l-email" type="email" placeholder="ana@example.com" required></label>
 </div>
 <div class="grid2">
 <label>Who are they to the house?<select id="l-role"></select></label>
-<label>Note on the hook<input id="l-note" placeholder="e.g. Weekend away, cat + plants"></label>
+<label>Note on the hook<input id="l-note" maxlength="200" placeholder="e.g. Weekend away, cat + plants"></label>
 </div>
 <p class="pick-label">Rooms on this key <span class="meta">— tap a room to add or remove it</span></p>
 <div class="checks" id="l-rooms"></div>
@@ -837,11 +1239,13 @@ lent, to anyone, so they are not rooms you can tap above.</p>
 <label>Starts<input id="l-start" type="date" required></label>
 <label>Back after (agent takes it back)<input id="l-end" type="date" required></label>
 </div>
-<div id="authbox"></div>
+<div class="authbox"></div>
 <button class="primary" type="submit">Lend this key</button>
 <p id="msg"></p>
 </form></section>
 
+<!--/page-->
+<!--page:board-->
 <section class="card"><h2>Fast-forward the house calendar <span class="meta">(demo)</span></h2>
 <p class="sub">Jump past a key's last day and watch the agent take it back itself.</p>
 <div class="clock"><span class="meta" id="clockmeta"></span>
@@ -850,10 +1254,16 @@ lent, to anyone, so they are not rooms you can tap above.</p>
 <p class="meta" style="margin:10px 0 0">Only the owner can do this, and it goes in the house notebook.
 For real, the same check runs on the real date whenever the Sprite wakes up.</p></section>
 
+<!--/page-->
+<!--page:notebook-->
 <section class="card"><h2>The house notebook</h2>
 <p class="sub">Every lend and take-back, dated — the proof a key came back.</p>
-<div class="audit" id="audit"></div></section>
+<div class="audit" id="audit"></div>
+<div style="margin-top:16px"><div class="authbox"></div>
+<button id="reset" type="button">Reset the demo house (owner only)</button>
+<p class="meta" id="msg-notebook"></p></div></section>
 
+<!--/page-->
 <footer>This is a seeded demo house: invented people, invented codes, no real
 lock is touched. For real, WorkOS keeps who's who: lending a spare key sends
 that person an invite as the cat sitter, cleaner or guest, each room on the
@@ -861,12 +1271,22 @@ key is a WorkOS role on their membership, and taking the key back switches
 that membership off and signs them out of the house. WorkOS is reached
 through a Sprites custom API connector (a small hand-written wrapper) —
 there is no native WorkOS connector here, and the README says so plainly.
-<br><button id="reset" type="button">Reset the demo house (owner only)</button></footer>
+The cleaning-fee haggle is the integrated Last Price market module; the
+standalone Last Price game shares this Sprite at <a href="/last-price/">/last-price</a>.
+<br><a href="/notebook">House notebook</a> · <a href="/api/evidence">Evidence (JSON)</a> · <a href="/last-price/">Last Price! game (shares this Sprite)</a></footer>
+<div id="toast" role="status" aria-live="polite"></div>
 </main>
 <script>
-let MODE="demo", ME=null, BOARD=null, PRESETS={}, authSig="";
+let MODE="demo", ME=null, BOARD=null, PRESETS={}, authSig="", HAGGLE_MSG="";
 const $=id=>document.getElementById(id);
-const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const has=id=>!!$(id);
+let toastTimer=null;
+function toast(text){const t=$("toast");if(!t||!text)return;t.textContent=text;
+ t.classList.add("show");clearTimeout(toastTimer);
+ toastTimer=setTimeout(()=>t.classList.remove("show"),5200);}
+function say(text){toast(text);["msg","msg-board","msg-notebook"].forEach(id=>{
+ if(has(id))$(id).textContent=text;});}
 const STATUS={active:"KEY OUT",scheduled:"NOT YET",expired:"KEY BACK — time up",revoked:"KEY BACK — taken early"};
 const ROLE_LABEL={cat_sitter:"Cat sitter",cleaner:"Cleaner",guest:"Guest",
 flatmate:"Flatmate",landlord:"Landlord",custom:"Someone else"};
@@ -875,7 +1295,8 @@ key_taken_back_early:"Key back — taken early",agent_answered:"Agent answered",
 agent_refused:"Agent said no",clock_advanced:"Calendar fast-forwarded (demo)",
 demo_reset:"Demo house reset",workos_room_roles_assigned:"Picked their key up",
 workos_room_roles_failed:"Room roles kept on the board only",
-workos_roles_not_assigned:"Signed in after the key came back"};
+workos_roles_not_assigned:"Signed in after the key came back",
+last_price_deal:"Last Price deal locked"};
 const ROOMS={
  front_door:{label:"Front door",sub:"door code & the sticky top lock",tint:"t-sage",
   icon:'<path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17"/><path d="M4 21h16"/><circle cx="15" cy="12" r="1.3"/>'},
@@ -894,41 +1315,49 @@ const ROOMS={
 const LOCKED=[["Alarm","alarm code"],["Documents drawer","passports & papers"],
  ["Family photos","the photo archive"]];
 const AVATAR_TINTS=["#dce9dc","#f3e5c3","#f2dcd0","#d9e6ee","#e5def0","#f6ddc8"];
-const initials=name=>name.split(/ +/).map(w=>w[0]).join("").slice(0,2).toUpperCase();
+const initials=name=>{const w=String(name||"?").trim().split(/ +/).filter(Boolean);
+ return (w.map(x=>[...x][0]).join("").slice(0,2)||"?").toUpperCase();};
 const tintFor=name=>AVATAR_TINTS[[...name].reduce((a,c)=>a+c.charCodeAt(0),0)%AVATAR_TINTS.length];
 const until=k=>k.status_now==="active"?`back after ${k.ends_on}`
  :k.status_now==="scheduled"?`starts ${k.starts_on}`
  :`was due back ${k.ends_on}`;
 async function api(path,opts){const r=await fetch(path,opts);
  return{status:r.status,body:await r.json().catch(()=>({}))};}
-function pinPayload(){return MODE==="demo"?{pin:($("pin")||{}).value||""}:{};}
+function pinPayload(){if(MODE!=="demo")return{};
+ const el=document.querySelector(".pin-input");
+ return{pin:(el&&el.value)||sessionStorage.pin||""};}
+let lastBoardSig="";
 async function refresh(){
- const ev=(await api("/api/evidence")).body; MODE=ev.mode; PRESETS=ev.role_presets;
+ const ev=(await api("/api/evidence")).body; MODE=ev.mode; PRESETS=ev.role_presets||{};
  ME=(await api("/api/me")).body;
  BOARD=(await api("/api/board")).body;
- const b=$("banner");
+ const b=$("banner"); if(b){
  if(MODE==="workos"){b.className="banner real";
   b.innerHTML=`<b>Real house mode.</b> Sign in with WorkOS and the agent
    answers for the rooms on the spare key matched to your email. WorkOS is
    reached through a Sprites custom API connector — there is no native
-   WorkOS connector here (README says so plainly).`;}
+   WorkOS connector here (README says so plainly).`
+   +((ev.workos_known_blockers&&ev.workos_known_blockers.length)
+     ?`<br><b>Known blocker:</b> ${esc(ev.workos_known_blockers.join(" "))}`:"");}
  else{b.className="banner";
   b.innerHTML=`<b>Demo house — invented people, invented codes.</b> No WorkOS
    is connected, so picking a name and typing the owner's PIN stand in for
    signing in, and every room list is kept on this board only (labelled
    local fallback). Connect WorkOS (README) and invites, room roles and
-   take-backs happen there for real.`;}
- $("housename").textContent=BOARD.house_name;
- $("todaymeta").innerHTML=`Today at the house<br><b>${esc(BOARD.today)}</b>`;
- $("boardmeta").textContent=`${BOARD.keys_out} out · ${BOARD.keys_back} back`;
- $("glance").innerHTML=`
+   take-backs happen there for real.`;}}
+ if(has("housename"))$("housename").textContent=BOARD.house_name;
+ if(has("todaymeta"))$("todaymeta").innerHTML=`Today at the house<br><b>${esc(BOARD.today)}</b>`;
+ if(has("boardmeta"))$("boardmeta").textContent=`${BOARD.keys_out} out · ${BOARD.keys_back} back`;
+ if(has("glance"))$("glance").innerHTML=`
   <div class="stat out"><span class="n">${BOARD.keys_out}</span>
    <span class="t">spare key${BOARD.keys_out===1?"":"s"} out right now</span></div>
   <div class="stat back"><span class="n">${BOARD.keys_back}</span>
    <span class="t">back on their hooks</span></div>
   <div class="stat day"><span class="n">${esc(BOARD.today.slice(5))}</span>
    <span class="t">today at the house${BOARD.clock_offset_days?` (demo +${BOARD.clock_offset_days}d)`:""}</span></div>`;
+ renderHaggle(BOARD.last_price);
  const hero=$("hero"), back=BOARD.last_take_back;
+ if(hero){
  if(back&&back.keys&&back.keys.length){
   hero.className="hero show";
   hero.innerHTML=back.keys.map(k=>`<div class="bigstamp">KEY BACK</div>
@@ -938,8 +1367,8 @@ async function refresh(){
    ${esc(k.role_label)} · last day was ${esc(k.ends_on)}.<br>
    <span class="meta">${esc(k.workos_action||"")}</span><br>
    Ask as ${esc(k.person)} below — the agent will say no now.</p>`).join("");
- }else{hero.className="hero";hero.innerHTML="";}
- $("members").innerHTML=BOARD.keys.map(k=>`
+ }else{hero.className="hero";hero.innerHTML="";}}
+ if(has("members"))$("members").innerHTML=BOARD.keys.map(k=>`
   <button type="button" class="member" data-ask="${esc(k.email)}"
    title="Ask the agent as ${esc(k.person)}">
    <span class="avatar" style="background:${tintFor(k.person)}">${esc(initials(k.person))}
@@ -949,10 +1378,8 @@ async function refresh(){
    <span class="until">${esc(until(k))}</span>
   </button>`).join("");
  document.querySelectorAll("[data-ask]").forEach(btn=>btn.onclick=()=>{
-  if(MODE==="demo"){$("as").value=btn.dataset.ask;
-   $("question").focus();$("question").scrollIntoView({behavior:"smooth",block:"center"});}
- });
- $("hooks").innerHTML=BOARD.keys.map(k=>`
+  sessionStorage.askAs=btn.dataset.ask;location.href="/rooms";});
+ if(has("hooks"))$("hooks").innerHTML=BOARD.keys.map(k=>`
   <div class="key ${k.status_now}"><div class="top">
    <span class="avatar" style="background:${tintFor(k.person)}">${esc(initials(k.person))}</span>
    <span class="who"><b>${esc(k.person)}</b>
@@ -966,17 +1393,18 @@ async function refresh(){
      ?`<div style="margin-top:8px"><span class="stamp">${esc(k.stamp)}</span>
        <span class="meta"> ${esc(k.workos_action||"")}</span></div>`:""}
    ${k.status_now==="active"||k.status_now==="scheduled"
-     ?`<div style="margin-top:10px"><button class="takeback" data-take="${k.id}">
+     ?`<div style="margin-top:10px"><button class="takeback" data-take="${esc(k.id)}">
        Take this key back now</button></div>`:""}
   </div>`).join("");
  document.querySelectorAll("[data-take]").forEach(btn=>btn.onclick=async()=>{
+  if(btn.disabled)return;btn.disabled=true;
   const{status,body}=await api(`/api/keys/${btn.dataset.take}/take-back`,
    {method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify(pinPayload())});
-  $("msg").textContent=status===200?`Key back. ${body.key.workos_action}`:
-   (body.error||"Could not take that key back.");
+  say(status===200?`Key back. ${body.key.workos_action}`:
+   (body.error||"Could not take that key back."));
   refresh();});
- $("roomgrid").innerHTML=Object.entries(ROOMS).map(([room,meta])=>{
+ if(has("roomgrid"))$("roomgrid").innerHTML=Object.entries(ROOMS).map(([room,meta])=>{
   const holders=BOARD.keys.filter(k=>k.status_now==="active"&&k.resources.includes(room));
   const coming=BOARD.keys.filter(k=>k.status_now==="scheduled"&&k.resources.includes(room));
   const state=holders.length
@@ -987,22 +1415,23 @@ async function refresh(){
    <span class="ricon"><svg viewBox="0 0 24 24">${meta.icon}</svg></span>
    <span><b>${meta.label}</b><span class="rstate">${state}</span></span></div>`;
  }).join("");
- $("lockedlist").innerHTML=LOCKED.map(([name,sub])=>`<li>
+ if(has("lockedlist"))$("lockedlist").innerHTML=LOCKED.map(([name,sub])=>`<li>
   <svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/>
   <path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
   ${name} <span class="meta">${sub}</span><span>NO KEY</span></li>`).join("");
- const as=$("as"), keep=as.value;
- if(MODE==="workos"){
+ const as=$("as"), keep=as?as.value:"";
+ if(as&&MODE==="workos"){
   $("aslabel").style.display="none";
- }else{
+ }else if(as){
   const people=[["owner",BOARD.owner_name],
    ...BOARD.keys.map(k=>[k.email,`${k.person} (${k.role_label}, ${STATUS[k.status_now].toLowerCase()})`]),
    ["stranger@example.com","A stranger with the link"]];
   as.innerHTML=people.map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join("");
-  if(people.some(([v])=>v===keep)) as.value=keep;
+  const want=sessionStorage.askAs||keep;
+  if(people.some(([v])=>v===want)) as.value=want;
  }
  const role=$("l-role");
- if(!role.options.length){
+ if(role&&!role.options.length){
   role.innerHTML=Object.keys(PRESETS).map(r=>
    `<option value="${r}">${ROLE_LABEL[r]||r}</option>`).join("");
   role.onchange=renderRooms; renderRooms();
@@ -1012,25 +1441,28 @@ async function refresh(){
  }
  const sig=MODE+"|"+(ME&&ME.email||"");
  if(sig!==authSig){authSig=sig;
-  $("authbox").innerHTML=MODE==="workos"
+  document.querySelectorAll(".authbox").forEach(box=>{box.innerHTML=MODE==="workos"
    ?(ME&&ME.email?`<p class="meta">Signed in as <b>${esc(ME.email)}</b> ·
       <a href="/auth/logout">sign out</a></p>`
      :`<a class="btn" href="/auth/login">Sign in with WorkOS</a>
        <p class="meta">Only the owner lends spare keys or takes them back.</p>`)
-   :`<label>Owner's demo PIN<input id="pin" inputmode="numeric" placeholder="••••"
+   :`<label>Owner's demo PIN<input class="pin-input" inputmode="numeric" placeholder="••••"
       value="${esc(sessionStorage.pin||"")}"></label>
-     <p class="meta">Demo house only (default 2468). Wrong PIN, no key moves.</p>`;
-  const pin=$("pin"); if(pin) pin.oninput=()=>sessionStorage.pin=pin.value;
+     <p class="meta">Demo house only (default 2468). Wrong PIN, no key moves.</p>`;});
+  document.querySelectorAll(".pin-input").forEach(pin=>pin.oninput=()=>{
+   sessionStorage.pin=pin.value;
+   document.querySelectorAll(".pin-input").forEach(o=>{if(o!==pin)o.value=pin.value;});});
  }
- $("clockmeta").textContent=`Today at the house: ${BOARD.today}`+
+ if(has("clockmeta"))$("clockmeta").textContent=`Today at the house: ${BOARD.today}`+
   (BOARD.clock_offset_days?` (fast-forwarded +${BOARD.clock_offset_days} days for the demo)`:"");
- const au=(await api("/api/audit?limit=15")).body.entries;
+ if(has("audit")){const au=(await api("/api/audit?limit=15")).body.entries||[];
  $("audit").innerHTML=au.length?au.map(e=>
   `<div><b>${esc(NOTEBOOK[e.event]||e.event)}</b> — ${esc(e.detail)}<br>
    <span class="meta">${esc(e.ts)} · by ${esc(e.actor)}</span></div>`).join("")
-  :`<p class="meta">Nothing in the notebook yet. Lend a spare key or ask the agent.</p>`;
+  :`<p class="meta">Nothing in the notebook yet. Lend a spare key or ask the agent.</p>`;}
 }
 function renderRooms(){
+ if(!has("l-rooms")||!has("l-role"))return;
  const preset=PRESETS[$("l-role").value]||[];
  $("l-rooms").innerHTML=Object.entries(ROOMS).map(([room,meta])=>{
   const on=preset.includes(room);
@@ -1049,46 +1481,252 @@ function renderRooms(){
   input.onchange=()=>{input.closest("label").querySelector(".onoff").textContent=
    input.checked?"On this key":"Not on this key";});
 }
-$("askbtn").onclick=async()=>{
+if(has("askbtn"))$("askbtn").onclick=async()=>{
+ if($("askbtn").disabled)return;$("askbtn").disabled=true;
  const payload={question:$("question").value};
  if(MODE==="demo") payload.as=$("as").value;
  const{body}=await api("/api/ask",{method:"POST",
   headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
  const box=$("answer"); box.textContent=body.answer||body.error||"";
  box.className=body.allowed?"":"refused"; box.id="answer";
- refresh();
+ $("askbtn").disabled=false; refresh();
 };
-$("lend").onsubmit=async e=>{e.preventDefault();
+if(has("question"))$("question").addEventListener("keydown",e=>{
+ if(e.key==="Enter")$("askbtn").click();});
+if(has("lend"))$("lend").onsubmit=async e=>{e.preventDefault();
+ const submitBtn=e.target.querySelector('[type="submit"]');
+ if(submitBtn.disabled)return;submitBtn.disabled=true;
  const payload={...pinPayload(),person:$("l-person").value,email:$("l-email").value,
   role:$("l-role").value,note:$("l-note").value,
   resources:[...document.querySelectorAll("#l-rooms input:checked")].map(i=>i.value),
   starts_on:$("l-start").value,ends_on:$("l-end").value};
  const{status,body}=await api("/api/keys",{method:"POST",
   headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
- $("msg").textContent=status===201
+ say(status===201
   ?`Spare key lent to ${body.key.person} until ${body.key.ends_on}. ${body.key.workos_action}`
-  :(body.error||"Could not lend that spare key.");
- refresh();};
+  :(body.error||"Could not lend that spare key."));
+ if(status===201){$("l-person").value="";$("l-email").value="";$("l-note").value="";}
+ submitBtn.disabled=false; refresh();};
 async function advance(days){
  const{status,body}=await api("/api/clock/advance",{method:"POST",
   headers:{"Content-Type":"application/json"},
   body:JSON.stringify({...pinPayload(),days})});
- $("msg").textContent=status===200
+ say(status===200
   ?`Today at the house: ${body.today}.`+(body.taken_back.length
     ?` KEY BACK — the agent took back: ${body.taken_back.join(", ")}. Ask as them now and it will say no.`
     :" No spare keys were due back.")
-  :(body.error||"The calendar refused to move.");
+  :(body.error||"The calendar refused to move."));
  refresh();}
-$("plus1").onclick=()=>advance(1);
-$("plus3").onclick=()=>advance(3);
-$("reset").onclick=async()=>{
+if(has("plus1"))$("plus1").onclick=e=>{e.target.disabled=true;advance(1).finally(()=>e.target.disabled=false);};
+if(has("plus3"))$("plus3").onclick=e=>{e.target.disabled=true;advance(3).finally(()=>e.target.disabled=false);};
+if(has("reset"))$("reset").onclick=async e=>{
+ if(e.target.disabled)return;e.target.disabled=true;
  const{status,body}=await api("/api/reset",{method:"POST",
   headers:{"Content-Type":"application/json"},body:JSON.stringify(pinPayload())});
- $("msg").textContent=status===200?"Demo house reset. Maya the cat sitter has her spare key again.":
-  (body.error||"Reset refused.");
- refresh();};
+ say(status===200?"Demo house reset. Maya the cat sitter has her spare key again, and Mama is back at ₦25,000.":
+  (body.error||"Reset refused."));
+ if(status===200){HAGGLE_MSG="";sessionStorage.removeItem("askAs");}
+ e.target.disabled=false; refresh();};
+const naira=n=>"₦"+Number(n).toLocaleString("en-NG");
+let lastFee=null;
+function renderHaggle(lp){
+ if(!lp) return;
+ const stripOnly=$("agreedstrip");
+ if(stripOnly){
+  if(lp.agreed_fee!=null){stripOnly.className="agreed-strip show";
+   stripOnly.innerHTML=`<b>Cleaning fee / deposit agreed with Mama Last Price: ${naira(lp.agreed_fee)}</b>`+
+    ` (opened ${naira(lp.start_price)}, saved ${naira(lp.saved)}) — locked on this board.`;}
+  else{stripOnly.className="agreed-strip";stripOnly.innerHTML="";}}
+ if(!has("haggle-price")) return;
+ if(lastFee!==null&&lp.price!==lastFee){const el=$("haggle-price");
+  el.classList.remove("pop");void el.offsetWidth;el.classList.add("pop");}
+ lastFee=lp.price;
+ if(has("haggle-patience"))$("haggle-patience").style.width=(lp.patience??100)+"%";
+ $("haggle-price").textContent=naira(lp.agreed_fee??lp.price);
+ $("haggle-opened").textContent=`Mama opened at ${naira(lp.start_price)}`+
+  (lp.round?` · round ${lp.round}`:"")+(lp.status==="haggling"?` · patience ${lp.patience}`:"");
+ const pill=$("haggle-status");
+ pill.textContent=lp.status==="deal"?"DEAL LOCKED":lp.status==="closed"?"HAGGLE CLOSED":"HAGGLING";
+ pill.className="pill "+(lp.status==="deal"?"active-p":lp.status==="closed"?"expired-p":"scheduled-p");
+ const agreed=$("haggle-agreed");
+ if(lp.agreed_fee!=null){
+  agreed.className="agreed show";
+  agreed.innerHTML=`<b>Agreed fee locked on the key board: ${naira(lp.agreed_fee)}</b>`+
+   ` — you saved ${naira(lp.saved)} off Mama's ${naira(lp.start_price)}.`+
+   (lp.agreed_at?`<br><span style="opacity:.85">Locked ${esc(lp.agreed_at)} · in the <a href="/notebook">house notebook</a>.</span>`:"");
+ }else{agreed.className="agreed";agreed.innerHTML="";}
+ $("haggle-reply").textContent=HAGGLE_MSG||lp.last_reply||lp.greeting||"Mama Last Price is waiting…";
+ $("haggle-deal").disabled=lp.status!=="haggling";
+ $("haggle-deal").textContent=lp.status==="deal"?`DEAL LOCKED — ${naira(lp.agreed_fee)}`
+  :`DEAL — lock ${naira(lp.price)}`;
+ $("haggle-voicenote").textContent=lp.deepgram_configured
+  ?"Deepgram voice is live on this Sprite — tap Talk to Mama and haggle out loud; she replies in her own voice."
+  :"Deepgram voice is not configured on this Sprite yet, so the mic is off and typed haggle is the labelled demo fallback.";
+}
+function speakMama(r){
+ if(r&&r.audio_b64){try{const a=new Audio(`data:${r.audio_mime||"audio/mpeg"};base64,${r.audio_b64}`);
+  const pr=a.play();if(pr)pr.catch(()=>{});}catch(e){}}
+}
+async function hagglePost(path,payload){
+ if(has("haggle-send"))$("haggle-send").disabled=true;
+ if(has("haggle-deal"))$("haggle-deal").disabled=true;
+ const{status,body}=await api(path,{method:"POST",
+  headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+ HAGGLE_MSG=body.reply||body.error||"";
+ $("haggle-meta").textContent=[(body.reasons||[]).join(" · "),
+  body.drop>0?`dropped ${naira(body.drop)}`:"",
+  body.input_mode?`input: ${body.input_mode}`:"",
+  body.voice_note||""].filter(Boolean).join(" · ");
+ speakMama(body); if(has("haggle-send"))$("haggle-send").disabled=false;
+ refresh();
+}
+if(has("haggle-send"))$("haggle-send").onclick=()=>{const t=$("haggle-text").value.trim();
+ if(t){hagglePost("/api/haggle",{text:t});$("haggle-text").value="";}
+ else toast("Say something to Mama first — try the example in the box.");};
+if(has("haggle-text"))$("haggle-text").addEventListener("keydown",e=>{if(e.key==="Enter")$("haggle-send").click();});
+if(has("haggle-deal"))$("haggle-deal").onclick=()=>hagglePost("/api/haggle/deal",{});
+let haggleRecorder=null,haggleChunks=[];
+if(has("haggle-mic"))$("haggle-mic").onclick=async()=>{
+ if(haggleRecorder&&haggleRecorder.state==="recording"){haggleRecorder.stop();return;}
+ if(!(BOARD&&BOARD.last_price&&BOARD.last_price.deepgram_configured)){
+  HAGGLE_MSG="Deepgram connector no dey live yet — use the typed demo fallback below, my customer.";
+  renderHaggle(BOARD.last_price);return;}
+ try{
+  if(!navigator.mediaDevices||!window.MediaRecorder)
+   throw new Error("this browser cannot record audio");
+  const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  haggleRecorder=new MediaRecorder(stream);haggleChunks=[];
+  haggleRecorder.ondataavailable=e=>haggleChunks.push(e.data);
+  haggleRecorder.onstop=async()=>{
+   stream.getTracks().forEach(t=>t.stop());
+   $("haggle-mic").classList.remove("recording");
+   $("haggle-mic").textContent="Mama dey listen…";
+   const blob=new Blob(haggleChunks,{type:haggleRecorder.mimeType||"audio/webm"});
+   const r=await fetch("/api/haggle/voice",{method:"POST",
+    headers:{"Content-Type":blob.type},body:blob});
+   const body=await r.json().catch(()=>({}));
+   HAGGLE_MSG=body.reply||body.error||"";
+   $("haggle-meta").textContent=[body.transcript?`you said: “${body.transcript}”`:"",
+    (body.reasons||[]).join(" · "),body.voice_note||""].filter(Boolean).join(" · ");
+   speakMama(body);
+   $("haggle-mic").textContent="Talk to Mama (Deepgram voice)";
+   refresh();};
+  haggleRecorder.start();$("haggle-mic").classList.add("recording");
+  $("haggle-mic").textContent="Talk now — tap again to send";
+ }catch(e){HAGGLE_MSG="Mic no gree: "+e.message+" — typed demo fallback dey below.";
+  if(BOARD)renderHaggle(BOARD.last_price);}
+};
 refresh(); setInterval(refresh,8000);
 </script></body></html>"""
+
+# ---------- multi-page site: Board / Rooms / Lend / Haggle Fee / Notebook --
+PAGES = {
+    "board": {"path": "/", "nav": "Board",
+              "title": "Keys Back — Board: who holds a spare key right now",
+              "desc": "Lend a spare key for the weekend; your agent takes "
+                      "it back itself on Monday. See every key out, every "
+                      "key back, and the KEY BACK stamp as proof.",
+              "head": ""},
+    "rooms": {"path": "/rooms", "nav": "Rooms",
+              "title": "Keys Back — Rooms: who can open what",
+              "desc": "Each spare key opens only its rooms. Ask the house "
+                      "agent as the cat sitter, the cleaner or a stranger "
+                      "and watch it answer — or refuse.",
+              "head": "<h2>Rooms in this house</h2><p>A spare key is not "
+                      "access to the house. It is a named person, a short "
+                      "list of rooms, and an end date.</p>"},
+    "lend": {"path": "/lend", "nav": "Lend",
+             "title": "Keys Back — Lend a spare key",
+             "desc": "Pick the person, pick their rooms, pick the last "
+                     "day. The agent takes the key back after that day, "
+                     "by itself.",
+             "head": "<h2>Lend a spare key</h2><p>For the cat sitter, the "
+                     "cleaner, a guest — only the rooms they need, only "
+                     "until the day you pick.</p>"},
+    "haggle": {"path": "/haggle-fee", "nav": "Haggle Fee",
+               "title": "Keys Back — Haggle the cleaning fee with Mama",
+               "desc": "Mama Last Price sets the cleaning fee and deposit "
+                       "at ₦25,000. Haggle her down, press DEAL, and the "
+                       "agreed fee locks onto the key board.",
+               "head": "<h2>Haggle the fee</h2><p>The Last Price market "
+                       "module, built into Keys Back. Her floor is guarded "
+                       "in code; she will not cross it for any argument.</p>"},
+    "notebook": {"path": "/notebook", "nav": "Notebook",
+                 "title": "Keys Back — The house notebook",
+                 "desc": "Every lend and take-back, dated — the proof a "
+                         "spare key came back.",
+                 "head": "<h2>The house notebook</h2><p>Every lend, "
+                         "take-back, refusal and agreed fee, dated. This "
+                         "is the proof a key came back.</p>"},
+}
+PAGE_ROUTES = {v["path"]: k for k, v in PAGES.items()}
+PAGE_ROUTES["/haggle"] = "haggle"  # friendly alias, canonical is /haggle-fee
+
+FAVICON_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<rect width="64" height="64" rx="16" fill="#2f6b4f"/>
+<path d="M14 30 32 14l18 16" fill="none" stroke="#f4f1e9" stroke-width="5"
+ stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M20 28v20h24V28" fill="none" stroke="#f4f1e9" stroke-width="5"
+ stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="32" cy="38" r="4" fill="#f3e5c3"/>
+<path d="M32 42v6" stroke="#f3e5c3" stroke-width="4" stroke-linecap="round"/>
+</svg>"""
+
+OG_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630">
+<rect width="1200" height="630" fill="#f4f1e9"/>
+<rect x="90" y="90" width="180" height="180" rx="44" fill="#2f6b4f"/>
+<path d="M125 185 180 135l55 50" fill="none" stroke="#f4f1e9" stroke-width="14"
+ stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M142 178v62h76v-62" fill="none" stroke="#f4f1e9" stroke-width="14"
+ stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="180" cy="208" r="11" fill="#f3e5c3"/>
+<text x="90" y="400" font-family="system-ui,sans-serif" font-size="92"
+ font-weight="800" fill="#26332b">Keys Back</text>
+<text x="90" y="475" font-family="system-ui,sans-serif" font-size="44"
+ fill="#4c5a50">Lend a spare key. Your agent takes it back.</text>
+<g transform="rotate(-3 950 480)"><rect x="790" y="425" width="320" height="105"
+ rx="14" fill="none" stroke="#b03a2a" stroke-width="9"/>
+<text x="950" y="498" text-anchor="middle" font-family="system-ui,sans-serif"
+ font-size="58" font-weight="900" letter-spacing="4" fill="#b03a2a">KEY BACK</text></g>
+</svg>"""
+
+
+def render_page(page: str) -> str:
+    """One real page of the site: only this page's sections are served,
+    with its own title/meta/nav active state."""
+    meta = PAGES[page]
+    nav = "".join(
+        f'<a href="{v["path"]}"'
+        f'{" class=\"active\" aria-current=\"page\"" if k == page else ""}>'
+        f'{v["nav"]}</a>'
+        for k, v in PAGES.items())
+    nav += '<a class="cross" href="/last-price/">Last Price! game</a>'
+    html = re.sub(r"<!--page:(\w+)-->(.*?)<!--/page-->",
+                  lambda m: m.group(2) if m.group(1) == page else "",
+                  PAGE, flags=re.S)
+    return (html.replace("__TITLE__", meta["title"])
+                .replace("__DESC__", meta["desc"])
+                .replace("__PATH__", meta["path"])
+                .replace("__NAV__", nav)
+                .replace("__PAGEHEAD__", meta["head"]))
+
+
+def render_404() -> str:
+    html = render_page("board")
+    html = re.sub(r"<!--page:board-->.*?<!--/page-->", "", html, flags=re.S)
+    # render_page already stripped other pages; swap the board body for a
+    # plain not-found with the nav still on top.
+    start = html.index('<div class="banner"')
+    end = html.index("<footer>")
+    body = ('<section class="card"><h2>No key for this door</h2>'
+            '<p class="sub">That page is not in this house. The board, '
+            'rooms, lend form, fee haggle and notebook are up top.</p>'
+            '<div class="cta-row"><a href="/">Back to the board</a>'
+            '<a class="alt" href="/rooms">See the rooms</a></div></section>')
+    html = html[:start] + body + html[end:]
+    return html.replace(PAGES["board"]["title"],
+                        "Keys Back — no key for this door (404)")
+
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -1103,14 +1741,31 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def read_json(self) -> dict:
-        length = int(self.headers.get("Content-Length") or 0)
+    def send_html(self, status: int, html: str):
+        body = html.encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def read_json(self) -> dict | None:
+        """A JSON object, {} for an empty body, None for mangled input
+        (non-object JSON used to crash the handler and drop the socket)."""
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            return None
+        if length < 0 or length > 65536:
+            return None
         if not length:
             return {}
         try:
-            return json.loads(self.rfile.read(length) or b"{}")
+            data = json.loads(self.rfile.read(length) or b"{}")
         except ValueError:
-            return {}
+            return None
+        return data if isinstance(data, dict) else None
 
     def public_origin(self) -> str:
         public = _env("KEYS_BACK_PUBLIC_URL")
@@ -1130,21 +1785,40 @@ class Handler(BaseHTTPRequestHandler):
                 return None, (f"{session.get('email')} holds at most a spare "
                               "key here. Only the owner lends keys.")
             return session["email"], ""
-        if str(payload.get("pin", "")) != DEMO_PIN:
+        pin = payload.get("pin", "")
+        if not isinstance(pin, (str, int)) or str(pin) != DEMO_PIN:
             return None, "Wrong demo PIN. No key moved."
         return "owner (demo PIN)", ""
 
     def do_GET(self):
         parsed = urlparse(self.path)
         path, qs = parsed.path, parse_qs(parsed.query)
-        if path == "/":
-            body = PAGE.encode()
+        if path in PAGE_ROUTES:
+            self.send_html(200, render_page(PAGE_ROUTES[path]))
+        elif path.rstrip("/") in PAGE_ROUTES and path != "/":
+            self.send_response(308)
+            self.send_header("Location", path.rstrip("/"))
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+        elif path in ("/favicon.svg", "/favicon.ico"):
+            body = FAVICON_SVG.encode()
             self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Type", "image/svg+xml")
+            self.send_header("Cache-Control", "public, max-age=86400")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
-            self.wfile.write(body)
-        elif path == "/api/health":
+            if self.command != "HEAD":
+                self.wfile.write(body)
+        elif path == "/og.svg":
+            body = OG_SVG.encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "image/svg+xml")
+            self.send_header("Cache-Control", "public, max-age=86400")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(body)
+        elif path in ("/api/health", "/health"):
             self.send_json(200, {"ok": True, "app": "Keys Back",
                                  "mode": workos_client.mode()})
         elif path == "/api/evidence":
@@ -1152,7 +1826,11 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/board":
             self.send_json(200, HOUSE.board())
         elif path == "/api/audit":
-            limit = min(int(qs.get("limit", ["50"])[0]), 500)
+            try:
+                limit = int(qs.get("limit", ["50"])[0])
+            except ValueError:
+                limit = 50
+            limit = max(1, min(limit, 500))
             self.send_json(200, {"entries": HOUSE.audit_entries(limit)})
         elif path == "/api/me":
             session = read_session(self.headers.get("Cookie", ""))
@@ -1160,8 +1838,12 @@ class Handler(BaseHTTPRequestHandler):
                                  "mode": workos_client.mode()})
         elif path == "/auth/login":
             if workos_client.mode() != "workos":
-                return self.send_json(400, {"error": "demo mode: set WORKOS_API_KEY "
-                                                     "and WORKOS_CLIENT_ID for WorkOS login"})
+                html = render_page("lend").replace(
+                    "Lend a spare key</h2>",
+                    "Demo house — no WorkOS sign-in here</h2>", 1)
+                return self.send_html(400, html)
+            if len(AUTH_STATES) > 1000:
+                AUTH_STATES.clear()
             state = secrets.token_urlsafe(24)
             AUTH_STATES.add(state)
             url = workos_client.authorize_url(
@@ -1177,8 +1859,19 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Set-Cookie",
                              "keys_back_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax")
             self.end_headers()
-        else:
+        elif path.startswith(("/api/", "/auth/")):
             self.send_json(404, {"error": "not found"})
+        else:
+            self.send_html(404, render_404())
+
+    def do_HEAD(self):
+        self.do_GET()
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.send_header("Allow", "GET, POST, HEAD, OPTIONS")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
 
     def handle_callback(self, qs: dict):
         code = qs.get("code", [""])[0]
@@ -1207,9 +1900,48 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Set-Cookie", cookie)
         self.end_headers()
 
+    def handle_haggle_voice(self, qs: dict):
+        """Deepgram voice haggle: raw audio in, transcript haggled, Mama's
+        reply spoken back when the connector is live. No connector, no
+        fake call — the typed demo fallback is named instead."""
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = -1
+        if length < 0 or length > 10 * 1024 * 1024:
+            return self.send_json(413, {"ok": False,
+                                        "error": "That voice clip is too big."})
+        audio = self.rfile.read(length) if length else b""
+        if deepgram_voice_blocked():
+            return self.send_json(502, {
+                "ok": False, "voice_mode": "typed_demo_fallback",
+                "error": DEEPGRAM_BLOCKED_NOTE})
+        if not deepgram_configured():
+            return self.send_json(400, {
+                "ok": False, "voice_mode": "typed_demo_fallback",
+                "error": "Deepgram connector not configured on this Sprite "
+                         "yet — use the typed haggle (labelled demo "
+                         "fallback) below."})
+        if not audio:
+            return self.send_json(400, {"ok": False,
+                                        "error": "No audio received."})
+        actor = (qs.get("name") or ["guest"])[0].strip()[:40] or "guest"
+        try:
+            transcript = deepgram_stt(audio, self.headers.get("Content-Type"))
+        except RuntimeError as exc:
+            return self.send_json(502, {"ok": False, "error": str(exc)})
+        status, result = HOUSE.haggle_fee(transcript, actor,
+                                          input_mode="voice_deepgram")
+        return self.send_json(status, attach_voice(result))
+
     def do_POST(self):
-        path = urlparse(self.path).path
+        parsed = urlparse(self.path)
+        path = parsed.path
+        if path == "/api/haggle/voice":
+            return self.handle_haggle_voice(parse_qs(parsed.query))
         payload = self.read_json()
+        if payload is None:
+            return self.send_json(400, {"error": "Send a JSON object, plainly."})
         if path == "/api/ask":
             if workos_client.mode() == "workos":
                 # Identity comes from the WorkOS session, never from a
@@ -1218,18 +1950,34 @@ class Handler(BaseHTTPRequestHandler):
                 email = (session or {}).get("email")
                 is_owner = workos_client.owner_allowed(email)
             else:
-                as_who = str(payload.get("as", ""))
+                as_who = payload.get("as", "")
+                as_who = as_who if isinstance(as_who, str) else ""
                 is_owner = as_who == "owner"
                 email = None if is_owner else as_who
+            question = payload.get("question", "")
             return self.send_json(200, HOUSE.ask(
-                email, is_owner, str(payload.get("question", ""))))
+                email, is_owner,
+                question if isinstance(question, str) else ""))
+        if path in ("/api/haggle", "/api/haggle/deal"):
+            # Guest-facing like /api/ask: the borrower haggles the fee.
+            raw_actor = payload.get("name") or payload.get("as") or "guest"
+            actor = (raw_actor.strip()[:40]
+                     if isinstance(raw_actor, str) else "guest") or "guest"
+            if path == "/api/haggle/deal":
+                status, result = HOUSE.haggle_deal(actor)
+            else:
+                text = payload.get("text") or ""
+                status, result = HOUSE.haggle_fee(
+                    text if isinstance(text, str) else "", actor,
+                    input_mode="typed_demo_fallback")
+            return self.send_json(status, attach_voice(result))
         if path == "/api/keys":
             who, error = self.owner(payload)
             if who is None:
                 return self.send_json(401, {"error": error})
             status, result = HOUSE.lend(
                 payload.get("person", ""), payload.get("email", ""),
-                payload.get("role", "custom"), payload.get("resources") or [],
+                payload.get("role", "custom"), payload.get("resources"),
                 payload.get("starts_on", ""), payload.get("ends_on", ""),
                 payload.get("note", ""), who)
             return self.send_json(status, result)
@@ -1237,7 +1985,11 @@ class Handler(BaseHTTPRequestHandler):
             who, error = self.owner(payload)
             if who is None:
                 return self.send_json(401, {"error": error})
-            result = HOUSE.advance_clock(int(payload.get("days", 0) or 0), who)
+            days = payload.get("days", 0)
+            if not isinstance(days, int) or isinstance(days, bool):
+                return self.send_json(400, {"error": "Advance a whole number "
+                                                    "of days, 1-31."})
+            result = HOUSE.advance_clock(days, who)
             return self.send_json(400 if "error" in result else 200, result)
         if path == "/api/reset":
             who, error = self.owner(payload)

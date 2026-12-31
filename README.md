@@ -28,6 +28,16 @@ guest key already expired, and Tom the ex-flatmate's key was taken back
 early. Fast-forward the house calendar and watch the KEY BACK stamp land on
 Maya's key on its own; then ask the agent as Maya and get refused.
 
+Keys Back also carries the **integrated Last Price market module**: Mama
+Last Price sets the house's cleaning fee / deposit at ₦25,000, you haggle
+her down in the "Haggle the deposit / cleaning fee" section, and **DEAL**
+locks the agreed fee onto the key board and into the house notebook.
+Voice haggling runs on Deepgram when the connector is live on the Sprite;
+typed haggle is a labelled demo fallback. Keys Back shares its Sprite
+with the standalone Last Price game — the shared launcher proxies that
+app at `/last-price`, while Keys Back (including this module) stays at
+`/` with root-relative paths. See "Last Price market module" below.
+
 ## Design reference
 
 The page layout follows the **Bliss Smart Home App** design on Pinterest:
@@ -59,6 +69,44 @@ What was copied from it, adapted to spare keys:
 Phone-first, solid pastel tints, no gradients. All functionality, ids,
 APIs, roles, the self-revoke sweep and the honest custom-connector
 wording are unchanged — this was a UI and copy-clarity pass only.
+
+## Last Price market module (integrated)
+
+The deposit/cleaning-fee haggle is the Last Price market module built
+into Keys Back, adapted minimal and self-contained from the shared
+haggle engine (`haggle.py` here, from `../haggle-auntie/haggle.py`):
+same deterministic argument scoring (regular customer, competitor,
+long stay, pity, small/tidy flat, complaint), patience, named-offer
+handling ("18k", "₦18,000") and code-guarded floor, retargeted from
+market produce to the house fee. The standalone game's sweater stays
+in the standalone game.
+
+- Mama Last Price opens the cleaning fee / deposit at **₦25,000**.
+- **Deepgram voice when the connector is live**: with
+  `DEEPGRAM_CONNECTION_ID` set, the mic records to
+  `POST /api/haggle/voice`, Deepgram STT (via the Sprites connector
+  gateway, key never on the Sprite) transcribes it, and Mama's reply
+  comes back as Deepgram TTS audio. Without the connector the mic says
+  so plainly and **typed haggle is the labelled demo fallback**
+  (`POST /api/haggle`, `input_mode: "typed_demo_fallback"` everywhere).
+  No Deepgram call is ever faked.
+- **DEAL locks the agreed fee** (`POST /api/haggle/deal`, or saying
+  "deal" once the haggle has moved): the agreed price is persisted in
+  `data/house.json`, shown on the key board (agreed-fee strip + haggle
+  card), written as a dated `last_price_deal` line in the house
+  notebook/audit log, and reported under `last_price` in
+  `/api/evidence`. After DEAL the haggle is closed — a second deal or
+  another round is refused (409) until the demo house is reset.
+- **The floor is guarded in code, never sent to the client.** Every
+  price passes through `guard_price()` in `haggle.py`, so no argument,
+  offer, threat or plea can take the fee below Mama's secret floor;
+  board, haggle and evidence payloads carry no `floor_price` field.
+- **Shared Sprite, honestly**: Keys Back and the standalone Last Price
+  game share one Sprite via `../shared-launcher.py` — Keys Back at
+  `/`, standalone Last Price at `/last-price`. This integrated module
+  lives inside Keys Back; its paths (`/api/haggle`, `/api/haggle/deal`,
+  `/api/haggle/voice`) stay root-relative and the proxy routing is
+  unchanged.
 
 ## Why this problem
 
@@ -151,21 +199,31 @@ people and taking it back; that lane is empty as far as search can tell.
 - **No native WorkOS connector — the real handicap of this slot.**
   WorkOS is reached through a **Sprites custom API connector**: a small
   hand-written wrapper (`workos_client.py`) around the public WorkOS
-  REST API (AuthKit authorize, code exchange, userinfo, invitations,
-  membership role assignment and deactivation) using only `urllib`.
-  There is no native WorkOS connector in this setup, no credential is
-  injected by Sprites, and `/api/evidence` says so:
-  `native_sprites_workos_connector: false`. `WORKOS_API_BASE` can point
-  the wrapper at a custom-connector gateway URL, but the AuthKit code
-  exchange still needs the client secret server-side, so this build
-  does not claim the WorkOS key stays off the Sprite.
-- **The WorkOS API key lives in this server's environment** (it is the
-  AuthKit `client_secret` and the Bearer key for invitations). It is
-  never sent to the browser or written to the audit log, but it is on
-  the machine running Keys Back. For production, run Keys Back apart
-  from the agent's own shell (separate service or secret manager) and
-  give the agent only the ask endpoint. What WorkOS + the owner
-  allowlist already stop today: a stranger with the link can ask and be
+  REST API (AuthKit authorize, code exchange, invitations, membership
+  role assignment and deactivation) using only `urllib`, reached
+  through the connector gateway (`WORKOS_CONNECTION_ID`), which injects
+  the API key as the Bearer credential. There is no native WorkOS
+  connector in this setup, and `/api/evidence` says so:
+  `native_sprites_workos_connector: false`,
+  `workos_gateway_mode: true`, `workos_api_key_configured: false`.
+- **Two verified dashboard blockers, labelled in evidence.** The
+  connector's WorkOS API key currently lacks the `user_creds:write`
+  scope, so creating an invitation returns 403 `insufficient_scope`
+  (listing needs `user_creds:read`) and lend fails plainly with no key
+  put on the board. And the gateway injects the Bearer key but not the
+  `client_secret` body field AuthKit code exchange needs, so the
+  sign-in callback returns `invalid_client` until the connector is
+  configured to inject it. `WORKOS_INVITATIONS_BLOCKED=1` /
+  `WORKOS_AUTH_EXCHANGE_BLOCKED=1` surface both in
+  `workos_known_blockers` and the page banner; unset each flag once
+  its dashboard fix lands. Organization and role reads through the
+  gateway are verified working.
+- **The WorkOS API key does not live on this Sprite** in gateway mode:
+  it stays in the Sprites custom API connector and is never sent to
+  the browser or written to the audit log. (Direct-key mode with
+  `WORKOS_API_KEY` in the server environment is still supported for
+  local runs.) What WorkOS + the owner
+allowlist already stop today: a stranger with the link can ask and be
   refused, a key holder cannot lend keys, and only the allowlisted
   owner can lend, take back, move the demo clock or reset.
 - **Swap option, weighed honestly.** Box, Pinecone and Deepgram have
@@ -188,6 +246,19 @@ people and taking it back; that lane is empty as far as search can tell.
   the same sweep runs against the real date whenever the Sprite wakes;
   moving the demo clock in real mode would expire keys early in this
   app, so treat it as a demo control, not a feature.
+- **Last Price fee haggle is a demo module.** The ₦25,000 fee, Mama and
+  the agreed price are seeded-demo fiction like the rest of the house;
+  no real deposit is taken or held, and anyone with the link can haggle
+  and press DEAL (like asking the agent). Deepgram voice is real only
+  when `DEEPGRAM_CONNECTION_ID` is configured on the Sprite and voice
+  is not blocked — check `last_price.deepgram_configured` and
+  `last_price.deepgram_voice_blocked` on `/api/evidence` before
+  claiming voice. On the shared keys-back Sprite the Deepgram
+  connector's access prefix is still `last-price`, so the gateway
+  answers 403 and `DEEPGRAM_VOICE_BLOCKED=1` labels typed haggle as
+  the demo fallback until the prefix is changed to `keys-back`. The
+  standalone Last Price game at `/last-price` is a separate app sharing
+  this Sprite through the shared-launcher proxy, not part of Keys Back.
 - **Membership linking and the labelled local fallback.** Room roles
   are assigned to the real WorkOS membership when the borrower signs
   in and picks the key up (AuthKit callback), or on lend for a known
@@ -211,16 +282,20 @@ python3 app.py            # same thing, direct
 
 Open the page: Maya's key is out, Leo's is coming, two keys are back.
 Ask the agent as Maya ("How do I feed Miso?" then "What's the alarm
-code?"), lend a spare key with the demo PIN `2468`, then fast-forward
+code?"), haggle Mama Last Price down from ₦25,000 on the cleaning fee
+and press DEAL to lock the agreed fee on the board, lend a spare key
+with the demo PIN `2468`, then fast-forward
 the house calendar +3 days and watch the KEY BACK stamp land on Maya's
 key, then ask as Maya again and get refused. "Reset the demo house" at
 the bottom reseeds for another take; the house notebook is never
 cleared.
 
-Tests (34: policy, room→WorkOS role mapping, board states, ask
+Tests (53: policy, room→WorkOS role mapping, board states, ask
 filtering, hero expiry sweep, lend/take-back, pickup role assignment,
 labelled local fallback, household language, persistence, custom
-WorkOS wrapper, HTTP):
+WorkOS wrapper, HTTP, and the Last Price module — floor guard, no floor
+in any client payload, DEAL locking/persistence/audit/evidence, typed
+and Deepgram-voice haggle paths):
 
 ```bash
 python3 -m unittest discover -s tests -v
@@ -232,7 +307,7 @@ python3 -m unittest discover -s tests -v
 
 | | Demo mode (default locally) | Real mode |
 |---|---|---|
-| Trigger | `WORKOS_API_KEY` or `WORKOS_CLIENT_ID` missing | both set |
+| Trigger | client id missing, or neither connection id nor API key | client id + `WORKOS_CONNECTION_ID` (gateway) or `WORKOS_API_KEY` (direct) |
 | Who is asking | person picker, labelled demo | WorkOS AuthKit session email, matched to a spare key; identity is never taken from a form field |
 | Owner actions | local PIN (`KEYS_BACK_PIN`, default `2468`) | allowlisted WorkOS owner only (`KEYS_BACK_OWNER_EMAILS`) |
 | Lend / take back | recorded on the board + notebook, labelled local fallback | Invitation with borrower role on lend, room roles assigned to the membership on pickup (or on lend for a known borrower); membership deactivation (room roles open nothing, sessions revoked) or invitation revocation on take-back, when `WORKOS_ORG_ID` is set |
@@ -251,9 +326,14 @@ python3 -m unittest discover -s tests -v
    membership can carry who-they-are plus their rooms. If your
    dashboard roles have different names, set the matching
    `WORKOS_ROLE_*` env vars instead of renaming anything in code.
-3. Set the environment below on the Sprite and restart with
-   `./start.sh`. There is no native connector to create; this is the
-   custom API connector wrapper calling WorkOS directly.
+3. Create a Sprites **custom API connector** for WorkOS (API key held
+   by the connector, with `user_creds:read` + `user_creds:write`
+   scopes, and client_secret body injection for code exchange), set
+   the environment below on the Sprite and restart. Role names may
+   differ from the defaults — on the live house the room roles are the
+   bare names (`front-door`, `wifi`, `cat`, `kitchen`, `plants`,
+   `bathroom`, `boiler`) and every borrower role maps to the existing
+   `member` role via `WORKOS_ROLE_*` env.
 4. Lend a spare key to a real email: the invitation goes out through
    the wrapper with the borrower role, they sign in through AuthKit,
    the callback assigns the room roles to their membership, and expiry
@@ -266,17 +346,25 @@ python3 -m unittest discover -s tests -v
 | Variable | Default | Meaning |
 |---|---|---|
 | `PORT` | `8080` | Listen port |
-| `WORKOS_API_KEY` | unset | WorkOS API key / AuthKit client secret. With the client id, switches to real mode. Server environment only |
+| `WORKOS_CONNECTION_ID` | unset | Sprites custom API connector id for WorkOS. With the client id, switches to real (gateway) mode; the gateway injects the API key, so no real key is in this environment |
+| `WORKOS_API_KEY` | unset | Direct-mode WorkOS API key / AuthKit client secret (local runs). Server environment only |
+| `WORKOS_INVITATIONS_BLOCKED` | unset | `1` labels the verified insufficient_scope invitation blocker in evidence until the connector key gets user_creds scopes |
+| `WORKOS_AUTH_EXCHANGE_BLOCKED` | unset | `1` labels the verified invalid_client exchange blocker in evidence until the connector injects client_secret |
 | `WORKOS_CLIENT_ID` | unset | WorkOS application client id (non-secret), needed in real mode |
 | `WORKOS_ORG_ID` | unset | WorkOS organization representing the house; enables invitations + room-role assignment + membership deactivation |
 | `KEYS_BACK_ORG_ID` | unset | Alias for `WORKOS_ORG_ID` |
 | `WORKOS_API_BASE` | `https://api.workos.com` | WorkOS API base override for the custom wrapper (tests/proxies/gateway) |
-| `WORKOS_AUTHORIZE_BASE` | `WORKOS_API_BASE` | Browser-facing AuthKit authorize base override |
+| `WORKOS_AUTHORIZE_BASE` | `https://api.workos.com` | Browser-facing AuthKit authorize base override (never sprite.internal) |
 | `KEYS_BACK_OWNER_EMAILS` | unset | Comma-separated allowlist; only these WorkOS users can lend/take back. Set this in real mode |
 | `KEYS_BACK_PUBLIC_URL` | request host | Public origin for the AuthKit redirect URI |
 | `KEYS_BACK_PIN` | `2468` | Demo-mode owner PIN (demo only, change it) |
 | `KEYS_BACK_SECRET` | random per boot | Session-cookie signing secret; set it so sessions survive restarts |
-| `KEYS_BACK_DATA_DIR` | `./data` | Key board + house notebook persistence |
+| `KEYS_BACK_DATA_DIR` | `./data` | Key board + house notebook persistence (agreed Last Price fee included) |
+| `DEEPGRAM_CONNECTION_ID` | unset | Sprites Deepgram connector id; set it and Last Price voice haggling (STT+TTS via the gateway) goes live. Unset = typed haggle, labelled demo fallback |
+| `DEEPGRAM_VOICE_BLOCKED` | unset | `1` labels the verified connector-prefix voice blocker (403) in evidence; typed haggle stays the labelled demo fallback |
+| `GATEWAY_BASE` | `http://sprite.internal/v1/gateway` | Sprites connector gateway base for Deepgram |
+| `DEEPGRAM_STT_MODEL` | `nova-3` | Deepgram speech-to-text model |
+| `DEEPGRAM_TTS_MODEL` | `aura-2-thalia-en` | Deepgram text-to-speech model (Mama's voice) |
 | `WORKOS_ROLE_CAT_SITTER` | `cat-sitter` | WorkOS role for the cat sitter (invitation) |
 | `WORKOS_ROLE_CLEANER` | `cleaner` | WorkOS role for the cleaner (invitation) |
 | `WORKOS_ROLE_GUEST` | `guest` | WorkOS role for a guest (invitation) |
@@ -314,6 +402,12 @@ On `/api/evidence`, confirm before claiming anything:
   showing the borrower + room role names the dashboard must contain.
 - `seeded_demo_house: true`, `real_locks_or_codes: false` — invented
   people and codes, always.
+- `last_price`: the integrated module — `start_price: 25000`, current
+  price/status, `agreed_fee` once DEAL locks it, `floor_guard` naming
+  the code guard (the floor value itself is never in the payload),
+  `deepgram_configured` (claim voice only if `true`; otherwise typed
+  haggle is the labelled demo fallback), and `standalone_path:
+  "/last-price"` for the separate Last Price app sharing this Sprite.
 - After fast-forwarding past a key's last day: `last_take_back` shows
   the KEY BACK stamp record, `/api/board` shows that key stamped, and
   asking as that person is refused.
@@ -322,13 +416,21 @@ On `/api/evidence`, confirm before claiming anything:
 
 | Route | What |
 |---|---|
-| `GET /` | Phone-first key board page |
-| `GET /api/board` | Spare keys with derived status, KEY BACK stamp, borrower + room WorkOS roles, `last_take_back`, board date; never includes house-manual secrets |
+| `GET /` | Board page: who holds a spare key right now (phone-first) |
+| `GET /rooms` | Rooms page: who can open what + ask the house agent |
+| `GET /lend` | Lend page: owner lends a spare key |
+| `GET /haggle-fee` | Haggle Fee page: Last Price market module |
+| `GET /notebook` | Notebook page: dated proof + demo reset |
+| `GET /favicon.svg`, `GET /og.svg` | House-mark logo / social card |
+| `GET /api/board` | Spare keys with derived status, KEY BACK stamp, borrower + room WorkOS roles, `last_take_back`, `last_price` (current/agreed fee, never the floor), board date; never includes house-manual secrets |
 | `POST /api/ask` `{question, as?}` | Ask the agent; demo `as` is an email or `owner`, real mode uses the WorkOS session |
 | `POST /api/keys` | Owner lends a key (WorkOS invitation first in real mode; a failed invitation lends nothing) |
 | `POST /api/keys/<id>/take-back` | Owner takes a key back early |
 | `POST /api/clock/advance` `{days}` | Owner-only calendar fast-forward (demo); runs the expiry sweep and returns `taken_back` + `taken_back_details` with the KEY BACK stamp |
-| `POST /api/reset` | Owner-only demo reseed (audit kept) |
+| `POST /api/reset` | Owner-only demo reseed (audit kept; Last Price fee haggle resets to ₦25,000) |
+| `POST /api/haggle` `{text, name?}` | Last Price module: one typed haggle round over the cleaning fee/deposit (labelled demo fallback); returns Mama's reply, price, drop, reasons — never the floor |
+| `POST /api/haggle/deal` `{name?}` | DEAL: lock the agreed fee on the key board + house notebook (409 if already locked) |
+| `POST /api/haggle/voice` (raw audio) | Deepgram voice haggle when the connector is live: STT transcript haggled, reply returned with TTS audio; 400 naming the typed demo fallback when not configured |
 | `GET /api/audit?limit=50` | Append-only audit entries, newest first |
 | `GET /api/evidence` | Live mode, custom-API-connector disclosure, room→WorkOS role mapping, board counts, last take-back |
 | `GET /api/health`, `GET /api/me` | Liveness; current WorkOS session email |
@@ -337,9 +439,10 @@ On `/api/evidence`, confirm before claiming anything:
 ## Files
 
 - `app.py` — server, key board, hero expiry sweep, agent answers, house notebook, page (stdlib only)
+- `haggle.py` — integrated Last Price market module: Mama Last Price fee haggle, argument scoring, code-guarded floor (adapted from the shared haggle engine; Deepgram voice wiring is in `app.py`)
 - `policy.py` — rooms, borrower presets, room→WorkOS role mapping, never-lent list, question matching, access decisions
 - `workos_client.py` — Sprites custom API connector wrapper for WorkOS: AuthKit, invitations, membership role assignment + deactivation
-- `tests/test_keys_back.py` — 34 policy, house, role-mapping, wrapper and HTTP tests
+- `tests/test_keys_back.py` — 51 policy, house, role-mapping, wrapper, HTTP and Last Price module tests
 - `start.sh` — executable start script (`./start.sh`, `PORT` env)
 - `.env.example` — every environment variable, defaults filled in
 - `DEMO_SCRIPT.md` — the 60-second demo script (`DEMO.md` points here)

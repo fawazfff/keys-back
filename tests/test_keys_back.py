@@ -13,6 +13,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import app
+import haggle
 import policy
 import workos_client
 
@@ -202,7 +203,7 @@ class WorkosWrapperTests(unittest.TestCase):
             calls.append((url, data, headers, method))
             return {"id": "inv_1"}
 
-        with mock.patch.dict(os.environ, env, clear=True), \
+        with mock.patch.dict(os.environ, env), \
                 mock.patch.object(workos_client, "_request_json", fake):
             invite = workos_client.send_invitation(
                 "maya@example.com", "cat-sitter", expires_in_days=99)
@@ -218,12 +219,70 @@ class WorkosWrapperTests(unittest.TestCase):
         self.assertEqual(calls[1][3], "PUT")
         self.assertIn("/invitations/inv_1/revoke", calls[2][0])
 
+    def test_gateway_mode_no_key_on_sprite(self):
+        env = {"WORKOS_CONNECTION_ID": "conn_1",
+               "WORKOS_CLIENT_ID": "client_1",
+               "WORKOS_ORG_ID": "org_house",
+               "WORKOS_INVITATIONS_BLOCKED": "1",
+               "WORKOS_AUTH_EXCHANGE_BLOCKED": "1"}
+        calls = []
+
+        def fake(url, *, data=None, headers=None, method=None, timeout=15.0):
+            calls.append((url, data, headers, method))
+            return {"id": "inv_1"}
+
+        with mock.patch.dict(os.environ, env, clear=True), \
+                mock.patch.object(workos_client, "_request_json", fake):
+            self.assertEqual(workos_client.mode(), "workos")
+            self.assertTrue(workos_client.gateway_mode())
+            self.assertEqual(
+                workos_client.api_base(),
+                "http://sprite.internal/v1/gateway/custom_api/conn_1")
+            # Authorize is browser-facing, never sprite.internal.
+            url = workos_client.authorize_url(
+                "https://x.example/auth/callback", "st")
+            self.assertTrue(url.startswith("https://api.workos.com/"))
+            workos_client.send_invitation(
+                "maya@example.com", "member", expires_in_days=2)
+            # No credential sent: the gateway injects the Bearer key.
+            self.assertNotIn("Authorization", calls[0][2])
+            workos_client.exchange_code("code_1")
+            # No secret on the Sprite to send in the exchange body.
+            self.assertNotIn("client_secret", calls[1][1])
+            with self.assertRaises(RuntimeError):
+                workos_client.fetch_userinfo("tok")
+            blockers = workos_client.known_blockers()
+            self.assertEqual(len(blockers), 2)
+            self.assertIn("user_creds:write", blockers[0])
+            self.assertIn("client_secret", blockers[1])
+            evidence = app.evidence()
+        self.assertEqual(evidence["mode"], "workos")
+        self.assertTrue(evidence["workos_gateway_mode"])
+        self.assertFalse(evidence["workos_api_key_configured"])
+        self.assertNotIn("conn_1", json.dumps(evidence))
+        self.assertIn("no real WorkOS key", evidence["secret_location"])
+
+    def test_deepgram_blocked_evidence_honest(self):
+        env = {"DEEPGRAM_CONNECTION_ID": "dg_1",
+               "DEEPGRAM_VOICE_BLOCKED": "1"}
+        with mock.patch.dict(os.environ, env, clear=True):
+            self.assertTrue(app.deepgram_configured())
+            self.assertTrue(app.deepgram_voice_blocked())
+            evidence = app.evidence()
+            result = app.attach_voice({"reply": "Mama talk"})
+        lp = evidence["last_price"]
+        self.assertTrue(lp["deepgram_configured"])
+        self.assertTrue(lp["deepgram_voice_blocked"])
+        self.assertIn("voice is blocked", lp["voice"])
+        self.assertEqual(result["voice_mode"], "typed_demo_fallback")
+        self.assertNotIn("dg_1", json.dumps(evidence))
+
     def test_lend_in_workos_mode_sends_invitation_first(self):
         tmp, house = fresh_house()
         env = {"WORKOS_API_KEY": "sk_test", "WORKOS_CLIENT_ID": "client_1",
                "WORKOS_ORG_ID": "org_house"}
         today = dt.date.today()
-        with mock.patch.dict(os.environ, env, clear=True), \
+        with mock.patch.dict(os.environ, env), \
                 mock.patch.object(workos_client, "send_invitation",
                                   return_value={"id": "inv_9"}) as send:
             status, result = house.lend(
@@ -241,7 +300,7 @@ class WorkosWrapperTests(unittest.TestCase):
         env = {"WORKOS_API_KEY": "sk_test", "WORKOS_CLIENT_ID": "client_1",
                "WORKOS_ORG_ID": "org_house"}
         today = dt.date.today().isoformat()
-        with mock.patch.dict(os.environ, env, clear=True), \
+        with mock.patch.dict(os.environ, env), \
                 mock.patch.object(workos_client, "send_invitation",
                                   side_effect=RuntimeError("boom")):
             status, _ = house.lend("Ana", "ana@example.com", "guest",
@@ -256,7 +315,7 @@ class WorkosWrapperTests(unittest.TestCase):
                "WORKOS_ORG_ID": "org_house"}
         maya = next(k for k in house.state["keys"] if k["person"] == "Maya R.")
         maya["workos_membership_id"] = "om_maya"
-        with mock.patch.dict(os.environ, env, clear=True), \
+        with mock.patch.dict(os.environ, env), \
                 mock.patch.object(workos_client, "deactivate_membership",
                                   return_value={}) as deactivate:
             house.advance_clock(3, "agent")
@@ -371,7 +430,7 @@ class RoomRoleMappingTests(unittest.TestCase):
             calls.append((url, data, method))
             return {"id": "om_1"}
 
-        with mock.patch.dict(os.environ, env, clear=True), \
+        with mock.patch.dict(os.environ, env), \
                 mock.patch.object(workos_client, "_request_json", fake):
             workos_client.assign_membership_roles(
                 "om_1", ["cat-sitter", "room-cat"])
@@ -435,7 +494,7 @@ class HeroAndFallbackTests(unittest.TestCase):
     def test_pickup_assigns_room_roles_expired_key_gets_none(self):
         env = {"WORKOS_API_KEY": "sk_test", "WORKOS_CLIENT_ID": "client_1",
                "WORKOS_ORG_ID": "org_house"}
-        with mock.patch.dict(os.environ, env, clear=True), \
+        with mock.patch.dict(os.environ, env), \
                 mock.patch.object(workos_client, "find_membership_id",
                                   return_value="om_maya"), \
                 mock.patch.object(workos_client, "assign_membership_roles",
@@ -462,7 +521,7 @@ class HeroAndFallbackTests(unittest.TestCase):
                     if k["person"] == "Maya R.")
         maya["workos_user_id"] = "user_maya"
         today = dt.date.today()
-        with mock.patch.dict(os.environ, env, clear=True), \
+        with mock.patch.dict(os.environ, env), \
                 mock.patch.object(workos_client, "create_membership",
                                   return_value={"id": "om_maya"}) as create, \
                 mock.patch.object(workos_client, "send_invitation") as send:
@@ -483,7 +542,7 @@ class HeroAndFallbackTests(unittest.TestCase):
         env = {"WORKOS_API_KEY": "sk_test", "WORKOS_CLIENT_ID": "client_1",
                "WORKOS_ORG_ID": "org_house"}
         today = dt.date.today().isoformat()
-        with mock.patch.dict(os.environ, env, clear=True), \
+        with mock.patch.dict(os.environ, env), \
                 mock.patch.object(workos_client, "send_invitation",
                                   return_value={"id": "inv_2"}) as send:
             status, result = self.house.lend(
@@ -522,6 +581,322 @@ class HouseholdLanguageTests(unittest.TestCase):
         self.assertEqual(
             evidence["workos_role_mapping"]["room_roles"]["kitchen"],
             "room-kitchen")
+
+
+
+class LastPriceModuleTests(unittest.TestCase):
+    """Integrated Last Price market module: haggle the cleaning fee."""
+
+    def setUp(self):
+        self.tmp, self.house = fresh_house()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_opens_at_25000_on_board_without_floor(self):
+        board = self.house.board()
+        lp = board["last_price"]
+        self.assertEqual(lp["start_price"], 25000)
+        self.assertEqual(lp["price"], 25000)
+        self.assertEqual(lp["status"], "haggling")
+        self.assertIsNone(lp["agreed_fee"])
+        self.assertEqual(lp["seller"], "Mama Last Price")
+        self.assertNotIn("floor_price", json.dumps(board))
+
+    def test_good_argument_drops_fee(self):
+        status, result = self.house.haggle_fee(
+            "Mama good morning, abeg I be regular customer, I always book "
+            "here and the flat small, I go leave am tidy", "guest")
+        self.assertEqual(status, 200)
+        self.assertTrue(result["ok"])
+        self.assertLess(result["price"], 25000)
+        self.assertGreater(result["drop"], 0)
+        self.assertEqual(result["input_mode"], "typed_demo_fallback")
+        self.assertFalse(any("walk-away" in r for r in result["reasons"]))
+        self.assertNotIn("floor_price", json.dumps(result))
+
+    def test_floor_guarded_against_everything(self):
+        game = haggle.new_fee()
+        for text in [
+                "Mama abeg regular customer loyal always book, other flat "
+                "cheaper elsewhere, long stay two months weekly clean, "
+                "student no money please, small flat already tidy, too "
+                "expensive, I will go book another place, 1k?",
+                "regular regular regular, 1000 naira, last chance or I go",
+                "₦5,000 abeg mama please regular customer competitor bulk",
+                "deal"]:
+            haggle.haggle(game, text, "guest")
+            self.assertGreaterEqual(game["price"], haggle.FLOOR_PRICE, text)
+        self.assertEqual(haggle.guard_price(game, 1), haggle.FLOOR_PRICE)
+        self.assertNotIn("floor_price", json.dumps(haggle.public_view(game)))
+
+    def test_offer_extraction(self):
+        self.assertEqual(haggle.extract_offer("make am 18k abeg"), 18000)
+        self.assertEqual(haggle.extract_offer("₦18,500?"), 18500)
+        self.assertEqual(haggle.extract_offer("20000 naira"), 20000)
+        self.assertIsNone(haggle.extract_offer("two weeks stay"))
+
+    def test_deal_locks_persists_audits_and_shows_on_board(self):
+        self.house.haggle_fee(
+            "Mama abeg, regular customer, other place cheaper, 19k?",
+            "Maya R.")
+        status, result = self.house.haggle_deal("Maya R.")
+        self.assertEqual(status, 200)
+        self.assertEqual(result["status"], "deal")
+        agreed = result["agreed_fee"]
+        self.assertLess(agreed, 25000)
+        self.assertGreaterEqual(agreed, haggle.FLOOR_PRICE)
+        board = self.house.board()
+        self.assertEqual(board["last_price"]["agreed_fee"], agreed)
+        self.assertEqual(board["last_price"]["saved"], 25000 - agreed)
+        entries = [e for e in self.house.audit_entries(100)
+                   if e["event"] == "last_price_deal"]
+        self.assertEqual(len(entries), 1)
+        self.assertIn("DEAL locked", entries[0]["detail"])
+        self.assertIn(f"₦{agreed:,}", entries[0]["detail"])
+        # Persisted: a fresh process on the same disk sees the agreed fee.
+        reloaded = app.KeysBack(Path(self.tmp.name))
+        self.assertEqual(reloaded.board()["last_price"]["agreed_fee"], agreed)
+        # Locked means locked: no second deal, no more haggling.
+        status, _ = self.house.haggle_deal("Maya R.")
+        self.assertEqual(status, 409)
+        status, _ = self.house.haggle_fee("abeg drop am more", "Maya R.")
+        self.assertEqual(status, 409)
+        entries = [e for e in self.house.audit_entries(100)
+                   if e["event"] == "last_price_deal"]
+        self.assertEqual(len(entries), 1)
+
+    def test_typed_deal_word_locks_and_empty_is_400(self):
+        status, _ = self.house.haggle_fee("   ", "guest")
+        self.assertEqual(status, 400)
+        self.house.haggle_fee("Mama abeg regular customer", "guest")
+        status, result = self.house.haggle_fee("deal, lock am", "guest")
+        self.assertEqual(status, 200)
+        self.assertEqual(result["status"], "deal")
+        self.assertIsNotNone(self.house.board()["last_price"]["agreed_fee"])
+
+    def test_evidence_last_price_module_honest(self):
+        self.house.haggle_fee("Mama abeg regular customer, 20k?", "guest")
+        self.house.haggle_deal("guest")
+        old = app.HOUSE
+        app.HOUSE = self.house
+        try:
+            with mock.patch.dict(os.environ, {}, clear=True):
+                evidence = app.evidence()
+        finally:
+            app.HOUSE = old
+        lp = evidence["last_price"]
+        self.assertTrue(lp["integrated"])
+        self.assertEqual(lp["start_price"], 25000)
+        self.assertIsNotNone(lp["agreed_fee"])
+        self.assertEqual(lp["standalone_path"], "/last-price")
+        self.assertIn("share one Sprite", lp["shared_sprite"])
+        self.assertIn("never sent to the client", lp["floor_guard"])
+        self.assertFalse(lp["deepgram_configured"])
+        self.assertEqual(lp["typed_haggle"], "labelled demo fallback")
+        self.assertIn("POST /api/haggle", lp["endpoints"])
+        self.assertIn("POST /api/haggle/deal", lp["endpoints"])
+        self.assertNotIn("floor_price", json.dumps(evidence))
+
+    def test_reset_clears_agreed_fee(self):
+        self.house.haggle_deal("guest")
+        board = self.house.reset_demo("owner")
+        self.assertIsNone(board["last_price"]["agreed_fee"])
+        self.assertEqual(board["last_price"]["price"], 25000)
+        self.assertEqual(board["last_price"]["status"], "haggling")
+
+    def test_page_has_haggle_section_labelled_fallback(self):
+        page = app.PAGE
+        for phrase in ["Haggle the deposit / cleaning fee", "Mama Last Price",
+                       "DEMO FALLBACK — typed haggle", "Deepgram voice",
+                       "DEAL — lock", "/api/haggle", "/api/haggle/deal",
+                       "/api/haggle/voice", "/last-price"]:
+            self.assertIn(phrase, page)
+
+
+class LastPriceHttpTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.old_house = app.HOUSE
+        app.HOUSE = app.KeysBack(Path(cls.tmp.name))
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), app.Handler)
+        cls.port = cls.server.server_address[1]
+        cls.thread = threading.Thread(target=cls.server.serve_forever,
+                                      daemon=True)
+        cls.thread.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        app.HOUSE = cls.old_house
+        cls.tmp.cleanup()
+
+    def call(self, path, payload=None, raw=None, ctype="application/json"):
+        url = f"http://127.0.0.1:{self.port}{path}"
+        data = raw if raw is not None else (
+            json.dumps(payload).encode() if payload is not None else None)
+        req = urllib.request.Request(
+            url, data=data, headers={"Content-Type": ctype},
+            method="POST" if data is not None else "GET")
+        try:
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                return resp.status, json.loads(resp.read())
+        except urllib.error.HTTPError as exc:
+            return exc.code, json.loads(exc.read())
+
+    def test_haggle_then_deal_over_http(self):
+        with mock.patch.dict(os.environ, {"DEEPGRAM_CONNECTION_ID": ""}):
+            status, result = self.call("/api/haggle", {
+                "text": "Mama good morning abeg, regular customer, "
+                        "other flat cheaper elsewhere, 19k?"})
+            self.assertEqual(status, 200)
+            self.assertLess(result["price"], 25000)
+            self.assertEqual(result["input_mode"], "typed_demo_fallback")
+            self.assertEqual(result["voice_mode"], "typed_demo_fallback")
+            status, result = self.call("/api/haggle/deal", {})
+            self.assertEqual(status, 200)
+            self.assertEqual(result["status"], "deal")
+            agreed = result["agreed_fee"]
+            status, board = self.call("/api/board")
+            self.assertEqual(board["last_price"]["agreed_fee"], agreed)
+            status, evidence = self.call("/api/evidence")
+            self.assertEqual(evidence["last_price"]["agreed_fee"], agreed)
+            self.assertNotIn("floor_price", json.dumps(evidence))
+            status, _ = self.call("/api/haggle/deal", {})
+            self.assertEqual(status, 409)
+
+    def test_voice_without_connector_is_labelled_not_faked(self):
+        with mock.patch.dict(os.environ, {"DEEPGRAM_CONNECTION_ID": ""}):
+            status, result = self.call("/api/haggle/voice", raw=b"audio",
+                                       ctype="audio/webm")
+        self.assertEqual(status, 400)
+        self.assertIn("demo fallback", result["error"])
+
+    def test_voice_with_connector_haggles_transcript(self):
+        env = {"DEEPGRAM_CONNECTION_ID": "conn_1"}
+        with mock.patch.dict(os.environ, env), \
+                mock.patch.object(
+                    app, "deepgram_stt",
+                    return_value="Mama abeg regular customer, 20k?") as stt, \
+                mock.patch.object(app, "deepgram_tts",
+                                  return_value=(b"mp3", "audio/mpeg")):
+            status, result = self.call("/api/haggle/voice", raw=b"audio",
+                                       ctype="audio/webm")
+        # The shared house may already be deal-locked by the test above;
+        # either way the transcript was what got haggled, via Deepgram.
+        stt.assert_called_once()
+        self.assertIn(status, (200, 409))
+        self.assertEqual(result["input_mode"], "voice_deepgram")
+        if status == 200:
+            self.assertEqual(result["voice_mode"], "deepgram_tts")
+            self.assertIn("audio_b64", result)
+
+
+class MultiPageAndHardeningTests(unittest.TestCase):
+    """Real multi-page site + fresh-user/malicious-input hardening."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.old_house = app.HOUSE
+        app.HOUSE = app.KeysBack(Path(cls.tmp.name))
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), app.Handler)
+        cls.port = cls.server.server_address[1]
+        cls.thread = threading.Thread(target=cls.server.serve_forever,
+                                      daemon=True)
+        cls.thread.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        app.HOUSE = cls.old_house
+        cls.tmp.cleanup()
+
+    def raw(self, method, path, body=None):
+        data = body if isinstance(body, bytes) else (
+            json.dumps(body).encode() if body is not None else None)
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{self.port}{path}", data=data, method=method,
+            headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                return resp.status, resp.read().decode()
+        except urllib.error.HTTPError as exc:
+            return exc.code, exc.read().decode()
+
+    def test_every_page_own_title_nav_and_sections(self):
+        pages = {"/": ("Board", "People with a spare key"),
+                 "/rooms": ("Rooms", "Ask the house agent"),
+                 "/lend": ("Lend", "Lend a spare key"),
+                 "/haggle-fee": ("Haggle Fee", "Haggle the deposit"),
+                 "/notebook": ("Notebook", "The house notebook")}
+        titles = set()
+        for path, (nav, marker) in pages.items():
+            code, html = self.raw("GET", path)
+            self.assertEqual(code, 200, path)
+            self.assertIn(marker, html, path)
+            self.assertIn(f'aria-current="page">{nav}</a>', html, path)
+            self.assertIn('rel="icon" href="/favicon.svg"', html)
+            self.assertIn('property="og:image"', html)
+            self.assertIn('name="description"', html)
+            self.assertIn("prefers-reduced-motion", html)
+            titles.add(html.split("<title>")[1].split("</title>")[0])
+        self.assertEqual(len(titles), len(pages))  # distinct titles
+        # Sections are served per page, not one static page with all of it.
+        _, board = self.raw("GET", "/")
+        self.assertNotIn("Haggle the deposit", board)
+        _, lend = self.raw("GET", "/lend")
+        self.assertNotIn("People with a spare key", lend)
+
+    def test_favicon_og_404_and_health_aliases(self):
+        for path in ("/favicon.svg", "/og.svg", "/health", "/api/health"):
+            code, _ = self.raw("GET", path)
+            self.assertEqual(code, 200, path)
+        code, html = self.raw("GET", "/no-such-door")
+        self.assertEqual(code, 404)
+        self.assertIn("No key for this door", html)
+        self.assertIn('href="/"', html)
+        code, body = self.raw("GET", "/api/nope")
+        self.assertEqual(code, 404)
+        self.assertIn("not found", body)
+
+    def test_malformed_inputs_never_drop_the_socket(self):
+        for path, body in [("/api/ask", b"[1,2]"), ("/api/keys", b'"hi"'),
+                           ("/api/reset", b"null"), ("/api/haggle", b"{bad")]:
+            code, text = self.raw("POST", path, body)
+            self.assertEqual(code, 400, (path, text))
+        code, _ = self.raw("GET", "/api/audit?limit=abc")
+        self.assertEqual(code, 200)
+        code, text = self.raw("POST", "/api/clock/advance",
+                              {"pin": "2468", "days": "x"})
+        self.assertEqual(code, 400)
+        code, text = self.raw("POST", "/api/clock/advance",
+                              {"pin": "2468", "days": 1.5})
+        self.assertEqual(code, 400)
+
+    def test_lend_type_past_and_duplicate_guards(self):
+        today = dt.date.today().isoformat()
+        base = {"pin": "2468", "person": "Ana", "email": "ana@example.com",
+                "role": "guest", "resources": ["wifi"],
+                "starts_on": today, "ends_on": today}
+        for change in ({"person": 123}, {"role": ["guest"]},
+                       {"resources": "wifi"}, {"resources": [123]},
+                       {"starts_on": 20261231},
+                       {"starts_on": "2020-01-01", "ends_on": "2020-01-02"}):
+            code, _ = self.raw("POST", "/api/keys", {**base, **change})
+            self.assertEqual(code, 400, change)
+        code, text = self.raw("POST", "/api/keys",
+                              {**base, "resources": ["wifi", "wifi"]})
+        self.assertEqual(code, 201)
+        self.assertEqual(json.loads(text)["key"]["resources"], ["wifi"])
+
+    def test_deal_word_first_round_asks_for_an_argument(self):
+        game = haggle.new_fee()
+        result = haggle.haggle(game, "deal", "guest")
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["status"], "haggling")
+        self.assertIn("haggle me small first", result["reply"])
 
 
 if __name__ == "__main__":
