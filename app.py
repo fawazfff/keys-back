@@ -833,6 +833,13 @@ def evidence() -> dict:
             workos_client.connection_id(), "<connection_id>")
         if workos_client.connection_id() else workos_client.api_base(),
         "workos_known_blockers": workos_client.known_blockers(),
+        "demo_pin_fallback": workos_client.auth_exchange_blocked(),
+        "demo_pin_fallback_note": ("Sign-in exchange is blocked by the "
+            "connector body-injection limit (Bearer injected, "
+            "client_secret body field not), so the labelled demo PIN "
+            "picker is restored alongside WorkOS mode for judges; "
+            "invitations/roles/revocation still run live via the "
+            "gateway." if workos_client.auth_exchange_blocked() else None),
         "secret_location": (
             "WorkOS API key lives in the Sprites custom API connector; "
             "no real WorkOS key is in this Sprite's environment"
@@ -1277,7 +1284,7 @@ standalone Last Price game shares this Sprite at <a href="/last-price/">/last-pr
 <div id="toast" role="status" aria-live="polite"></div>
 </main>
 <script>
-let MODE="demo", ME=null, BOARD=null, PRESETS={}, authSig="", HAGGLE_MSG="";
+let MODE="demo", ME=null, BOARD=null, PRESETS={}, authSig="", HAGGLE_MSG="", PIN_FALLBACK=false;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const has=id=>!!$(id);
@@ -1328,7 +1335,7 @@ function pinPayload(){if(MODE!=="demo")return{};
  return{pin:(el&&el.value)||sessionStorage.pin||""};}
 let lastBoardSig="";
 async function refresh(){
- const ev=(await api("/api/evidence")).body; MODE=ev.mode; PRESETS=ev.role_presets||{};
+ const ev=(await api("/api/evidence")).body; MODE=ev.mode; PIN_FALLBACK=!!ev.demo_pin_fallback; PRESETS=ev.role_presets||{};
  ME=(await api("/api/me")).body;
  BOARD=(await api("/api/board")).body;
  const b=$("banner"); if(b){
@@ -1420,7 +1427,7 @@ async function refresh(){
   <path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
   ${name} <span class="meta">${sub}</span><span>NO KEY</span></li>`).join("");
  const as=$("as"), keep=as?as.value:"";
- if(as&&MODE==="workos"){
+ if(as&&MODE==="workos"&&!PIN_FALLBACK){
   $("aslabel").style.display="none";
  }else if(as){
   const people=[["owner",BOARD.owner_name],
@@ -1439,13 +1446,14 @@ async function refresh(){
   const end=new Date(BOARD.today+"T12:00:00"); end.setDate(end.getDate()+2);
   $("l-end").value=end.toISOString().slice(0,10);
  }
- const sig=MODE+"|"+(ME&&ME.email||"");
+ const sig=MODE+"|"+PIN_FALLBACK+"|"+(ME&&ME.email||"");
  if(sig!==authSig){authSig=sig;
   document.querySelectorAll(".authbox").forEach(box=>{box.innerHTML=MODE==="workos"
    ?(ME&&ME.email?`<p class="meta">Signed in as <b>${esc(ME.email)}</b> ·
       <a href="/auth/logout">sign out</a></p>`
      :`<a class="btn" href="/auth/login">Sign in with WorkOS</a>
-       <p class="meta">Only the owner lends spare keys or takes them back.</p>`)
+       <p class="meta">Only the owner lends spare keys or takes them back.</p>`
+       +(PIN_FALLBACK?`<label>Owner's demo PIN (fallback while sign-in exchange is connector-blocked)<input class="pin-input" inputmode="numeric" placeholder="••••" value="${esc(sessionStorage.pin||"")}"></label><p class="meta">Demo house only (default 2468). Invitations and take-backs still run live in WorkOS.</p>`:""))
    :`<label>Owner's demo PIN<input class="pin-input" inputmode="numeric" placeholder="••••"
       value="${esc(sessionStorage.pin||"")}"></label>
      <p class="meta">Demo house only (default 2468). Wrong PIN, no key moves.</p>`;});
@@ -1484,7 +1492,7 @@ function renderRooms(){
 if(has("askbtn"))$("askbtn").onclick=async()=>{
  if($("askbtn").disabled)return;$("askbtn").disabled=true;
  const payload={question:$("question").value};
- if(MODE==="demo") payload.as=$("as").value;
+ if(MODE==="demo"||PIN_FALLBACK) payload.as=$("as").value;
  const{body}=await api("/api/ask",{method:"POST",
   headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
  const box=$("answer"); box.textContent=body.answer||body.error||"";
@@ -1779,6 +1787,10 @@ class Handler(BaseHTTPRequestHandler):
         allowlisted WorkOS owner only. A key holder cannot lend keys."""
         if workos_client.mode() == "workos":
             session = read_session(self.headers.get("Cookie", ""))
+            if not session and workos_client.auth_exchange_blocked():
+                pin = payload.get("pin", "")
+                if isinstance(pin, (str, int)) and str(pin) == DEMO_PIN:
+                    return "owner (demo PIN fallback, sign-in exchange blocked)", ""
             if not session:
                 return None, "Sign in with WorkOS first. The link alone lends no keys."
             if not workos_client.owner_allowed(session.get("email")):
@@ -1943,9 +1955,12 @@ class Handler(BaseHTTPRequestHandler):
         if payload is None:
             return self.send_json(400, {"error": "Send a JSON object, plainly."})
         if path == "/api/ask":
-            if workos_client.mode() == "workos":
+            if workos_client.mode() == "workos" and not (
+                    workos_client.auth_exchange_blocked()
+                    and not read_session(self.headers.get("Cookie", ""))):
                 # Identity comes from the WorkOS session, never from a
-                # field the browser can type.
+                # field the browser can type. (Demo picker only while
+                # sign-in exchange is connector-blocked, labelled in UI.)
                 session = read_session(self.headers.get("Cookie", ""))
                 email = (session or {}).get("email")
                 is_owner = workos_client.owner_allowed(email)

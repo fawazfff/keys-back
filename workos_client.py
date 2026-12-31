@@ -132,6 +132,12 @@ def _flag(name: str) -> bool:
     return os.environ.get(name, "").strip().lower() in ("1", "true", "yes")
 
 
+def auth_exchange_blocked() -> bool:
+    """True while AuthKit code exchange cannot complete through the
+    connector (Bearer injected, client_secret body field not)."""
+    return _flag("WORKOS_AUTH_EXCHANGE_BLOCKED")
+
+
 def known_blockers() -> list[str]:
     """Operator-labelled, verified blockers for /api/evidence. Set the
     env flag while the dashboard side is broken; unset it when fixed.
@@ -144,7 +150,7 @@ def known_blockers() -> list[str]:
             "insufficient_scope; list needs user_creds:read). Lend fails "
             "plainly and no key is put on the board until the WorkOS API "
             "key in the connector is given those scopes.")
-    if _flag("WORKOS_AUTH_EXCHANGE_BLOCKED"):
+    if auth_exchange_blocked():
         blockers.append(
             "WorkOS sign-in callback is blocked: the connector gateway "
             "injects the Bearer key but not the client_secret body field "

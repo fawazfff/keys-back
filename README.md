@@ -451,3 +451,6 @@ On `/api/evidence`, confirm before claiming anything:
 
 Built for Fly Hack-mas (WorkOS partner track, M5Stack StopWatch).
 Deadline Jan 2, 08:59 Lagos.
+
+
+Live verification 2026-12-31: WorkOS invitation lend (role member, room roles wifi/kitchen pending pickup), take-back invitation revoke, and expiry-sweep revoke all verified via the connector gateway with the scoped key. AuthKit code exchange still returns `invalid_client` (connector injects Bearer only, not the `client_secret` body field; refresh-token grant passes client auth but no refresh token exists without sign-in), so the labelled demo PIN picker is restored alongside WorkOS mode (`demo_pin_fallback: true` in evidence) for judges. No secret is on the Sprite.
