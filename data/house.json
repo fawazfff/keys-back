@@ -1,0 +1,88 @@
+{
+ "house_name": "14 Maple Terrace (demo house)",
+ "owner_name": "Sam (owner)",
+ "clock_offset_days": 0,
+ "keys": [
+  {
+   "id": "key-maya",
+   "person": "Maya R.",
+   "email": "maya@example.com",
+   "role": "cat_sitter",
+   "resources": [
+    "front_door",
+    "cat",
+    "kitchen",
+    "wifi",
+    "plants"
+   ],
+   "starts_on": "2026-12-30",
+   "ends_on": "2027-01-02",
+   "status": "lent",
+   "note": "Away for the weekend. Miso, plants, help yourself to tea.",
+   "workos_invitation_id": null,
+   "workos_membership_id": null,
+   "workos_action": "seeded demo key",
+   "created_by": "owner (seed)"
+  },
+  {
+   "id": "key-leo",
+   "person": "Leo P.",
+   "email": "leo@example.com",
+   "role": "cleaner",
+   "resources": [
+    "front_door",
+    "kitchen",
+    "bathroom"
+   ],
+   "starts_on": "2027-01-03",
+   "ends_on": "2027-01-03",
+   "status": "lent",
+   "note": "Thursday clean, 10am. Bathroom and kitchen.",
+   "workos_invitation_id": null,
+   "workos_membership_id": null,
+   "workos_action": "seeded demo key",
+   "created_by": "owner (seed)"
+  },
+  {
+   "id": "key-priya",
+   "person": "Priya S.",
+   "email": "priya@example.com",
+   "role": "guest",
+   "resources": [
+    "wifi",
+    "kitchen",
+    "bathroom"
+   ],
+   "starts_on": "2026-12-25",
+   "ends_on": "2026-12-27",
+   "status": "expired",
+   "note": "Crashed after the late train.",
+   "workos_invitation_id": null,
+   "workos_membership_id": null,
+   "workos_action": "seeded demo key, already back",
+   "created_by": "owner (seed)"
+  },
+  {
+   "id": "key-tom",
+   "person": "Tom W.",
+   "email": "tom@example.com",
+   "role": "flatmate",
+   "resources": [
+    "front_door",
+    "wifi",
+    "kitchen",
+    "bathroom",
+    "plants",
+    "boiler"
+   ],
+   "starts_on": "2026-10-02",
+   "ends_on": "2027-01-30",
+   "status": "revoked",
+   "note": "Moved out. Key taken back early, Wi-Fi password changed.",
+   "workos_invitation_id": null,
+   "workos_membership_id": null,
+   "workos_action": "seeded demo key, taken back early",
+   "created_by": "owner (seed)"
+  }
+ ]
+}
