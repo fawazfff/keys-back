@@ -47,7 +47,14 @@ Ask as Maya again: refused, key taken back.
 > "Everyone has lent access they never took back. Keys Back takes it
 > back itself."
 
-If there's time, flash `/api/evidence`: the live mode, the
+If there's time, flash the Haggle Fee page first: Rosa, the house
+manager, opens the cleaning fee / deposit at $120. Type (or say, if
+Deepgram voice is live) "Hi Rosa, I'm a regular guest and I'll leave the
+apartment tidy — could you do $95?" and the fee drops to $95; press
+DEAL and the agreed fee locks on the board. Typed haggle is the labelled
+demo fallback when voice is not live — say so, don't fake it.
+
+Then flash `/api/evidence`: the live mode, the
 room-to-WorkOS-role mapping, and the honest line that WorkOS runs
 through a Sprites custom API connector because there is no native
 WorkOS connector in this setup.

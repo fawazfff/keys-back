@@ -10,14 +10,14 @@ the agent takes the key back itself: the WorkOS organization membership
 is deactivated, their sessions are revoked, and the board shows the key
 back on its hook with a dated audit line as proof.
 
-Everyone has lent access they never took back: the ex-flatmate who still
+Everyone has lent access they never took back: the ex-roommate who still
 has the Wi-Fi and alarm code, the cleaner from two years ago, the sitter
 with a photo of your door code. Keys Back makes every lend expire by
 itself.
 
-It also carries the integrated Last Price market module (haggle.py,
-adapted from the shared haggle engine): Mama Last Price sets the cleaning
-fee / deposit at ₦25,000, you haggle her down (Deepgram voice when the
+It also carries the integrated Last Price fee haggle (haggle.py): Rosa,
+the house manager, sets the cleaning fee / deposit at $120, you haggle
+her down (a good argument lands around $95; Deepgram voice when the
 connector is live, typed haggle as a labelled demo fallback), and DEAL
 locks the agreed fee onto the key board and into the house notebook. Her
 floor is guarded in code and never sent to the client. Keys Back shares
@@ -193,7 +193,12 @@ class KeysBack:
                     lp = state.get("last_price")
                     if not (isinstance(lp, dict)
                             and isinstance(lp.get("price"), (int, float))
-                            and lp.get("status") in ("haggling", "deal", "closed")):
+                            and lp.get("status") in ("haggling", "deal", "closed")
+                            # A haggle persisted before the fee moved to
+                            # dollars (different opening/floor) is reset
+                            # rather than shown in the wrong currency.
+                            and lp.get("start_price") == haggle.START_PRICE
+                            and lp.get("floor_price") == haggle.FLOOR_PRICE):
                         state["last_price"] = haggle.new_fee()
                     else:  # backfill fields added after first boot
                         for field, value in haggle.new_fee().items():
@@ -584,7 +589,7 @@ class KeysBack:
             resource = policy.classify_question(question)
             if resource is None:
                 return {"answer": "I keep the house manual: door, Wi-Fi, cat, "
-                                  "kitchen, plants, bathroom, boiler. Ask me "
+                                  "kitchen, plants, bathroom, heating. Ask me "
                                   "about one of those.",
                         "resource": None, "allowed": False}
             label = policy.RESOURCES[resource]["label"]
@@ -605,10 +610,10 @@ class KeysBack:
             return {"answer": f"Sorry — {reason}", "resource": resource,
                     "allowed": False, "reason": reason}
 
-    # ---------- Last Price market module ----------
+    # ---------- Last Price fee haggle ----------
     def _last_price_view_locked(self) -> dict:
         """Client-safe haggle state for the board: agreed/current fee,
-        never Mama's floor. Voice labelling is honest about which input
+        never Rosa's floor. Voice labelling is honest about which input
         is live right now."""
         view = haggle.public_view(self.state["last_price"])
         view["deepgram_configured"] = deepgram_configured()
@@ -631,15 +636,15 @@ class KeysBack:
             return
         game["_deal_recorded"] = True
         self.audit("last_price_deal", actor,
-                   f"DEAL locked: Mama Last Price agreed the cleaning "
-                   f"fee/deposit at ₦{result['price']:,} (opened at "
-                   f"₦{result['start_price']:,}, saved "
-                   f"₦{result['start_price'] - result['price']:,}); "
+                   f"DEAL locked: Rosa (house manager) agreed the "
+                   f"cleaning fee/deposit at ${result['price']:,} "
+                   f"(opened at ${result['start_price']:,}, saved "
+                   f"${result['start_price'] - result['price']:,}); "
                    "agreed fee recorded on the key board")
 
     def haggle_fee(self, text: str, actor: str,
                    input_mode: str = "typed_demo_fallback") -> tuple[int, dict]:
-        """One haggle round with Mama over the cleaning fee/deposit."""
+        """One haggle round with Rosa over the cleaning fee/deposit."""
         text = str(text or "")[:2000]
         actor = str(actor or "guest").strip()[:40] or "guest"
         with self.lock:
@@ -655,7 +660,7 @@ class KeysBack:
                          "last_price": self._last_price_view_locked()}
 
     def haggle_deal(self, actor: str) -> tuple[int, dict]:
-        """DEAL button: lock the agreed fee at Mama's current price."""
+        """DEAL button: lock the agreed fee at Rosa's current price."""
         with self.lock:
             self._sweep_locked()
             result = haggle.accept_deal(self.state["last_price"], actor)
@@ -713,7 +718,7 @@ def read_session(cookie_header: str) -> dict | None:
     return None
 
 
-# ---------- Deepgram voice for the Last Price module ----------
+# ---------- Deepgram voice for the Last Price fee haggle ----------
 # Same Sprites connector gateway shape as the standalone Last Price app:
 # the key stays in the connector, only DEEPGRAM_CONNECTION_ID is read here.
 # Without it, typed haggle is the labelled demo fallback and no Deepgram
@@ -770,12 +775,12 @@ def deepgram_stt(audio_bytes: bytes, content_type: str | None) -> str:
     except (KeyError, IndexError, TypeError) as exc:
         raise RuntimeError("Deepgram STT returned no transcript") from exc
     if not transcript:
-        raise RuntimeError("Mama no hear you — speak again, louder small")
+        raise RuntimeError("Rosa could not hear that — please speak again")
     return transcript
 
 
 def deepgram_tts(text: str) -> tuple[bytes | None, str | None]:
-    """Mama's voice via Deepgram; (None, None) on failure, never faked."""
+    """Rosa's voice via Deepgram; (None, None) on failure, never faked."""
     model = _env("DEEPGRAM_TTS_MODEL", default="aura-2-thalia-en")
     req = urllib.request.Request(
         _deepgram_gateway(f"/v1/speak?model={model}"),
@@ -789,7 +794,7 @@ def deepgram_tts(text: str) -> tuple[bytes | None, str | None]:
 
 
 def attach_voice(result: dict) -> dict:
-    """Add Mama's Deepgram voice to a haggle result when the connector is
+    """Add Rosa's Deepgram voice to a haggle result when the connector is
     live; otherwise label the typed demo fallback plainly."""
     if deepgram_voice_blocked():
         result["voice_mode"] = "typed_demo_fallback"
@@ -802,7 +807,7 @@ def attach_voice(result: dict) -> dict:
             result["voice_mode"] = "deepgram_tts"
         else:
             result["voice_mode"] = "deepgram_tts_failed"
-            result["voice_note"] = ("Deepgram TTS failed — read Mama's "
+            result["voice_note"] = ("Deepgram TTS failed — read Rosa's "
                                     "reply on screen (labelled fallback)")
     else:
         result["voice_mode"] = "typed_demo_fallback"
@@ -867,7 +872,7 @@ def evidence() -> dict:
         "local_fallback_labelled": True,
         "last_take_back": board["last_take_back"],
         "last_price": {
-            "module": "Last Price market module (integrated into Keys Back)",
+            "module": "Last Price fee haggle (integrated into Keys Back)",
             "integrated": True,
             "seller": board["last_price"]["seller"],
             "item_name": board["last_price"]["item_name"],
@@ -1071,7 +1076,7 @@ border-radius:50%;background:var(--green)}
 background:var(--line)}
 .audit div:last-child{padding-bottom:2px}
 .audit div:last-child::after{display:none}
-/* --- Last Price haggle card --- */
+/* --- Last Price fee haggle card --- */
 .haggle{background:var(--butter);border-color:#e3d3a4}
 .haggle .price-row{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:4px 0 10px}
 .haggle .price{font-size:34px;font-weight:850;letter-spacing:-.5px}
@@ -1199,28 +1204,29 @@ It answers for the rooms on your spare key, and no others.</div></section>
 <!--/page-->
 <!--page:haggle-->
 <section class="card haggle" id="hagglecard"><h2>Haggle the deposit / cleaning fee</h2>
-<p class="sub">Mama Last Price sets the fee for this house — the Last Price
-market module, built into Keys Back. Haggle her down, then press DEAL:
+<p class="sub">Rosa, the house manager, sets the fee for this house — the
+Last Price fee haggle, built into Keys Back. Haggle her down from $120
+(a good argument lands around $95), then press DEAL:
 the agreed fee locks onto this key board and into the house notebook.
 Her floor is guarded in code; she will not cross it for any argument.</p>
-<div class="price-row"><span class="price" id="haggle-price">₦25,000</span>
-<span class="opened" id="haggle-opened">Mama opened at ₦25,000</span>
+<div class="price-row"><span class="price" id="haggle-price">$120</span>
+<span class="opened" id="haggle-opened">Rosa opened at $120</span>
 <span class="pill scheduled-p" id="haggle-status">HAGGLING</span></div>
 <div class="agreed" id="haggle-agreed" aria-live="polite"></div>
-<div id="haggle-reply">Mama Last Price is waiting…</div>
+<div id="haggle-reply">Rosa is waiting…</div>
 <div class="patiencebar" aria-hidden="true"><div id="haggle-patience" style="width:100%"></div></div>
 <p class="meta" id="haggle-meta" style="margin:8px 0 0"></p>
 <div class="btnrow">
-<button class="micbtn" id="haggle-mic" type="button">Talk to Mama (Deepgram voice)</button>
+<button class="micbtn" id="haggle-mic" type="button">Talk to Rosa (Deepgram voice)</button>
 <button class="dealbtn" id="haggle-deal" type="button">DEAL — lock this fee</button>
 </div>
 <p class="meta" id="haggle-voicenote" style="margin:8px 0 0"></p>
 <div style="margin-top:12px"><span class="fallback-tag">DEMO FALLBACK — typed haggle</span>
 <div class="row"><input id="haggle-text" maxlength="2000"
- placeholder="e.g. Mama abeg, I be regular customer, the flat small and I go leave am tidy — 18k?">
+ placeholder="e.g. Hi Rosa, I'm a regular guest and I'll leave the apartment tidy — could you do $95?">
 <button class="primary" id="haggle-send" type="button">Haggle</button></div>
 <p class="meta" style="margin:8px 0 0">Typing is the labelled demo fallback.
-When the Deepgram connector is live on this Sprite, talk to Mama instead and
+When the Deepgram connector is live on this Sprite, talk to Rosa instead and
 she answers in her own voice. The full standalone Last Price game shares this
 Sprite at <a href="/last-price/"><b>/last-price</b></a>.</p></div></section>
 
@@ -1278,7 +1284,7 @@ key is a WorkOS role on their membership, and taking the key back switches
 that membership off and signs them out of the house. WorkOS is reached
 through a Sprites custom API connector (a small hand-written wrapper) —
 there is no native WorkOS connector here, and the README says so plainly.
-The cleaning-fee haggle is the integrated Last Price market module; the
+The cleaning-fee haggle is the integrated Last Price fee haggle; the
 standalone Last Price game shares this Sprite at <a href="/last-price/">/last-price</a>.
 <br><a href="/notebook">House notebook</a> · <a href="/api/evidence">Evidence (JSON)</a> · <a href="/last-price/">Last Price! game (shares this Sprite)</a></footer>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -1296,7 +1302,7 @@ function say(text){toast(text);["msg","msg-board","msg-notebook"].forEach(id=>{
  if(has(id))$(id).textContent=text;});}
 const STATUS={active:"KEY OUT",scheduled:"NOT YET",expired:"KEY BACK — time up",revoked:"KEY BACK — taken early"};
 const ROLE_LABEL={cat_sitter:"Cat sitter",cleaner:"Cleaner",guest:"Guest",
-flatmate:"Flatmate",landlord:"Landlord",custom:"Someone else"};
+flatmate:"Roommate",landlord:"Landlord",custom:"Someone else"};
 const NOTEBOOK={key_lent:"Spare key lent",key_expired_taken_back:"Key back — time up",
 key_taken_back_early:"Key back — taken early",agent_answered:"Agent answered",
 agent_refused:"Agent said no",clock_advanced:"Calendar fast-forwarded (demo)",
@@ -1317,7 +1323,7 @@ const ROOMS={
   icon:'<path d="M12 21v-8"/><path d="M12 13c0-3.5-2.8-5.5-7-5.5 0 4.2 2 7 7 5.5Z"/><path d="M12 10c0-3.5 2.8-5.5 7-5.5 0 4.2-2 7-7 5.5Z"/>'},
  bathroom:{label:"Bathroom",sub:"towels & the slow shower",tint:"t-lilac",
   icon:'<path d="M4 12h16v2a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5v-2Z"/><path d="M7 12V6a3 3 0 0 1 6 0"/><path d="M6 21l1-2M18 21l-1-2"/>'},
- boiler:{label:"Boiler & heating",sub:"pressure & the timer",tint:"t-peach",
+ boiler:{label:"Heating",sub:"thermostat & the timer",tint:"t-peach",
   icon:'<path d="M12 3.5c2.5 3.2 5 5.9 5 9.3a5 5 0 0 1-10 0c0-3.4 2.5-6.1 5-9.3Z"/><path d="M9.5 14.5a2.6 2.6 0 0 0 2.5 2.7"/>'}};
 const LOCKED=[["Alarm","alarm code"],["Documents drawer","passports & papers"],
  ["Family photos","the photo archive"]];
@@ -1531,27 +1537,27 @@ if(has("reset"))$("reset").onclick=async e=>{
  if(e.target.disabled)return;e.target.disabled=true;
  const{status,body}=await api("/api/reset",{method:"POST",
   headers:{"Content-Type":"application/json"},body:JSON.stringify(pinPayload())});
- say(status===200?"Demo house reset. Maya the cat sitter has her spare key again, and Mama is back at ₦25,000.":
+ say(status===200?"Demo house reset. Maya the cat sitter has her spare key again, and Rosa is back at $120.":
   (body.error||"Reset refused."));
  if(status===200){HAGGLE_MSG="";sessionStorage.removeItem("askAs");}
  e.target.disabled=false; refresh();};
-const naira=n=>"₦"+Number(n).toLocaleString("en-NG");
+const dollars=n=>"$"+Number(n).toLocaleString("en-US");
 let lastFee=null;
 function renderHaggle(lp){
  if(!lp) return;
  const stripOnly=$("agreedstrip");
  if(stripOnly){
   if(lp.agreed_fee!=null){stripOnly.className="agreed-strip show";
-   stripOnly.innerHTML=`<b>Cleaning fee / deposit agreed with Mama Last Price: ${naira(lp.agreed_fee)}</b>`+
-    ` (opened ${naira(lp.start_price)}, saved ${naira(lp.saved)}) — locked on this board.`;}
+   stripOnly.innerHTML=`<b>Cleaning fee / deposit agreed with Rosa (house manager): ${dollars(lp.agreed_fee)}</b>`+
+    ` (opened ${dollars(lp.start_price)}, saved ${dollars(lp.saved)}) — locked on this board.`;}
   else{stripOnly.className="agreed-strip";stripOnly.innerHTML="";}}
  if(!has("haggle-price")) return;
  if(lastFee!==null&&lp.price!==lastFee){const el=$("haggle-price");
   el.classList.remove("pop");void el.offsetWidth;el.classList.add("pop");}
  lastFee=lp.price;
  if(has("haggle-patience"))$("haggle-patience").style.width=(lp.patience??100)+"%";
- $("haggle-price").textContent=naira(lp.agreed_fee??lp.price);
- $("haggle-opened").textContent=`Mama opened at ${naira(lp.start_price)}`+
+ $("haggle-price").textContent=dollars(lp.agreed_fee??lp.price);
+ $("haggle-opened").textContent=`Rosa opened at ${dollars(lp.start_price)}`+
   (lp.round?` · round ${lp.round}`:"")+(lp.status==="haggling"?` · patience ${lp.patience}`:"");
  const pill=$("haggle-status");
  pill.textContent=lp.status==="deal"?"DEAL LOCKED":lp.status==="closed"?"HAGGLE CLOSED":"HAGGLING";
@@ -1559,19 +1565,19 @@ function renderHaggle(lp){
  const agreed=$("haggle-agreed");
  if(lp.agreed_fee!=null){
   agreed.className="agreed show";
-  agreed.innerHTML=`<b>Agreed fee locked on the key board: ${naira(lp.agreed_fee)}</b>`+
-   ` — you saved ${naira(lp.saved)} off Mama's ${naira(lp.start_price)}.`+
+  agreed.innerHTML=`<b>Agreed fee locked on the key board: ${dollars(lp.agreed_fee)}</b>`+
+   ` — you saved ${dollars(lp.saved)} off Rosa's ${dollars(lp.start_price)}.`+
    (lp.agreed_at?`<br><span style="opacity:.85">Locked ${esc(lp.agreed_at)} · in the <a href="/notebook">house notebook</a>.</span>`:"");
  }else{agreed.className="agreed";agreed.innerHTML="";}
- $("haggle-reply").textContent=HAGGLE_MSG||lp.last_reply||lp.greeting||"Mama Last Price is waiting…";
+ $("haggle-reply").textContent=HAGGLE_MSG||lp.last_reply||lp.greeting||"Rosa (house manager) is waiting…";
  $("haggle-deal").disabled=lp.status!=="haggling";
- $("haggle-deal").textContent=lp.status==="deal"?`DEAL LOCKED — ${naira(lp.agreed_fee)}`
-  :`DEAL — lock ${naira(lp.price)}`;
+ $("haggle-deal").textContent=lp.status==="deal"?`DEAL LOCKED — ${dollars(lp.agreed_fee)}`
+  :`DEAL — lock ${dollars(lp.price)}`;
  $("haggle-voicenote").textContent=lp.deepgram_configured
-  ?"Deepgram voice is live on this Sprite — tap Talk to Mama and haggle out loud; she replies in her own voice."
+  ?"Deepgram voice is live on this Sprite — tap Talk to Rosa and haggle out loud; she replies in her own voice."
   :"Deepgram voice is not configured on this Sprite yet, so the mic is off and typed haggle is the labelled demo fallback.";
 }
-function speakMama(r){
+function speakRosa(r){
  if(r&&r.audio_b64){try{const a=new Audio(`data:${r.audio_mime||"audio/mpeg"};base64,${r.audio_b64}`);
   const pr=a.play();if(pr)pr.catch(()=>{});}catch(e){}}
 }
@@ -1582,22 +1588,22 @@ async function hagglePost(path,payload){
   headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
  HAGGLE_MSG=body.reply||body.error||"";
  $("haggle-meta").textContent=[(body.reasons||[]).join(" · "),
-  body.drop>0?`dropped ${naira(body.drop)}`:"",
+  body.drop>0?`dropped ${dollars(body.drop)}`:"",
   body.input_mode?`input: ${body.input_mode}`:"",
   body.voice_note||""].filter(Boolean).join(" · ");
- speakMama(body); if(has("haggle-send"))$("haggle-send").disabled=false;
+ speakRosa(body); if(has("haggle-send"))$("haggle-send").disabled=false;
  refresh();
 }
 if(has("haggle-send"))$("haggle-send").onclick=()=>{const t=$("haggle-text").value.trim();
  if(t){hagglePost("/api/haggle",{text:t});$("haggle-text").value="";}
- else toast("Say something to Mama first — try the example in the box.");};
+ else toast("Say something to Rosa first — try the example in the box.");};
 if(has("haggle-text"))$("haggle-text").addEventListener("keydown",e=>{if(e.key==="Enter")$("haggle-send").click();});
 if(has("haggle-deal"))$("haggle-deal").onclick=()=>hagglePost("/api/haggle/deal",{});
 let haggleRecorder=null,haggleChunks=[];
 if(has("haggle-mic"))$("haggle-mic").onclick=async()=>{
  if(haggleRecorder&&haggleRecorder.state==="recording"){haggleRecorder.stop();return;}
  if(!(BOARD&&BOARD.last_price&&BOARD.last_price.deepgram_configured)){
-  HAGGLE_MSG="Deepgram connector no dey live yet — use the typed demo fallback below, my customer.";
+  HAGGLE_MSG="Deepgram voice is not live yet — use the typed demo fallback below.";
   renderHaggle(BOARD.last_price);return;}
  try{
   if(!navigator.mediaDevices||!window.MediaRecorder)
@@ -1608,7 +1614,7 @@ if(has("haggle-mic"))$("haggle-mic").onclick=async()=>{
   haggleRecorder.onstop=async()=>{
    stream.getTracks().forEach(t=>t.stop());
    $("haggle-mic").classList.remove("recording");
-   $("haggle-mic").textContent="Mama dey listen…";
+   $("haggle-mic").textContent="Rosa is listening…";
    const blob=new Blob(haggleChunks,{type:haggleRecorder.mimeType||"audio/webm"});
    const r=await fetch("/api/haggle/voice",{method:"POST",
     headers:{"Content-Type":blob.type},body:blob});
@@ -1616,12 +1622,12 @@ if(has("haggle-mic"))$("haggle-mic").onclick=async()=>{
    HAGGLE_MSG=body.reply||body.error||"";
    $("haggle-meta").textContent=[body.transcript?`you said: “${body.transcript}”`:"",
     (body.reasons||[]).join(" · "),body.voice_note||""].filter(Boolean).join(" · ");
-   speakMama(body);
-   $("haggle-mic").textContent="Talk to Mama (Deepgram voice)";
+   speakRosa(body);
+   $("haggle-mic").textContent="Talk to Rosa (Deepgram voice)";
    refresh();};
   haggleRecorder.start();$("haggle-mic").classList.add("recording");
   $("haggle-mic").textContent="Talk now — tap again to send";
- }catch(e){HAGGLE_MSG="Mic no gree: "+e.message+" — typed demo fallback dey below.";
+ }catch(e){HAGGLE_MSG="Microphone unavailable: "+e.message+" — the typed demo fallback is below.";
   if(BOARD)renderHaggle(BOARD.last_price);}
 };
 refresh(); setInterval(refresh,8000);
@@ -1652,12 +1658,13 @@ PAGES = {
                      "cleaner, a guest — only the rooms they need, only "
                      "until the day you pick.</p>"},
     "haggle": {"path": "/haggle-fee", "nav": "Haggle Fee",
-               "title": "Keys Back — Haggle the cleaning fee with Mama",
-               "desc": "Mama Last Price sets the cleaning fee and deposit "
-                       "at ₦25,000. Haggle her down, press DEAL, and the "
-                       "agreed fee locks onto the key board.",
-               "head": "<h2>Haggle the fee</h2><p>The Last Price market "
-                       "module, built into Keys Back. Her floor is guarded "
+               "title": "Keys Back — Haggle the cleaning fee with Rosa",
+               "desc": "Rosa, the house manager, sets the cleaning fee "
+                       "and deposit at $120. Haggle her down toward $95, "
+                       "press DEAL, and the agreed fee locks onto the "
+                       "key board.",
+               "head": "<h2>Haggle the fee</h2><p>The Last Price fee "
+                       "haggle, built into Keys Back. Her floor is guarded "
                        "in code; she will not cross it for any argument.</p>"},
     "notebook": {"path": "/notebook", "nav": "Notebook",
                  "title": "Keys Back — The house notebook",
@@ -1913,7 +1920,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def handle_haggle_voice(self, qs: dict):
-        """Deepgram voice haggle: raw audio in, transcript haggled, Mama's
+        """Deepgram voice haggle: raw audio in, transcript haggled, Rosa's
         reply spoken back when the connector is live. No connector, no
         fake call — the typed demo fallback is named instead."""
         try:

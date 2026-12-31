@@ -47,14 +47,14 @@ RESOURCES = {
     },
     "bathroom": {
         "label": "Bathroom",
-        "note": "Spare towels are in the airing cupboard. The shower needs "
+        "note": "Spare towels are in the linen closet. The shower needs "
                 "30 seconds to run hot.",
         "words": ["bathroom", "shower", "towel", "bath", "toilet"],
     },
     "boiler": {
-        "label": "Boiler & heating",
-        "note": "Demo boiler is in the utility cupboard; pressure gauge "
-                "should sit near 1.5 bar. Heating timer is on the wall.",
+        "label": "Heating",
+        "note": "Demo heating system is in the utility closet; the "
+                "thermostat is in the hallway.",
         "words": ["boiler", "heating", "radiator", "hot water", "thermostat"],
     },
     "alarm": {
@@ -93,7 +93,7 @@ ROLE_LABELS = {
     "cat_sitter": "Cat sitter",
     "cleaner": "Cleaner",
     "guest": "Guest",
-    "flatmate": "Flatmate",
+    "flatmate": "Roommate",
     "landlord": "Landlord",
     "custom": "Custom",
 }
@@ -244,10 +244,13 @@ def can_access(key: dict | None, resource: str, today: str) -> tuple[bool, str]:
 def validate_lend(role: str, resources: list[str], starts_on: str,
                   ends_on: str) -> str | None:
     """Return a plain error string, or None if the lend is allowed."""
-    if role not in ROLE_PRESETS:
+    if not isinstance(role, str) or role not in ROLE_PRESETS:
         return f"Unknown role '{role}'."
+    if not isinstance(resources, list) or not all(
+            isinstance(r, str) for r in resources):
+        return "Rooms must be a plain list of room names."
     if not resources:
-        return "A key with no rooms on it is just jewellery. Pick at least one."
+        return "A key with no rooms on it opens nothing. Pick at least one."
     unknown = [r for r in resources if r not in RESOURCES]
     if unknown:
         return f"Unknown room(s): {', '.join(unknown)}."

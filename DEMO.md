@@ -8,7 +8,7 @@ back itself on Monday."
 
 1. **0–10s — the key board.** Maya the cat sitter's key is out, Leo
    the cleaner's is not yet, Priya's guest key and Tom the
-   ex-flatmate's key are stamped KEY BACK.
+   ex-roommate's key are stamped KEY BACK.
 2. **10–25s — ask as Maya.** "How do I feed Miso?" answered. "What's
    the alarm code?" refused — never lent. Her rooms are WorkOS roles
    (`room-cat`, `room-kitchen`, `room-wifi`); the alarm has no role.
@@ -22,6 +22,12 @@ back itself on Monday."
 5. **55–60s — proof.** Ask as Maya again: refused.
    "Everyone has lent access they never took back. Keys Back takes it
    back itself."
+
+If there's a spare beat, flash the Haggle Fee page: Rosa, the house
+manager, opens the cleaning fee / deposit at $120; a regular guest who
+will leave the apartment tidy and names $95 lands at $95, and DEAL locks
+the agreed fee on the board (typed haggle is the labelled demo fallback
+unless Deepgram voice is live).
 
 Honest lines: seeded demo house and invented codes; WorkOS through a
 Sprites custom API connector, no native WorkOS connector; the

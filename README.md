@@ -24,19 +24,20 @@ early, one tap.
 
 The seeded demo house shows the whole story at a glance: Maya's cat-sitter
 key is out until +2 days, Leo the cleaner's key starts in 3 days, Priya's
-guest key already expired, and Tom the ex-flatmate's key was taken back
+guest key already expired, and Tom the ex-roommate's key was taken back
 early. Fast-forward the house calendar and watch the KEY BACK stamp land on
 Maya's key on its own; then ask the agent as Maya and get refused.
 
-Keys Back also carries the **integrated Last Price market module**: Mama
-Last Price sets the house's cleaning fee / deposit at ₦25,000, you haggle
-her down in the "Haggle the deposit / cleaning fee" section, and **DEAL**
+Keys Back also carries the **integrated Last Price fee haggle**: Rosa,
+the house manager, sets the house's cleaning fee / deposit at $120, you
+haggle her down in the "Haggle the deposit / cleaning fee" section (a
+good argument lands around $95), and **DEAL**
 locks the agreed fee onto the key board and into the house notebook.
 Voice haggling runs on Deepgram when the connector is live on the Sprite;
 typed haggle is a labelled demo fallback. Keys Back shares its Sprite
 with the standalone Last Price game — the shared launcher proxies that
 app at `/last-price`, while Keys Back (including this module) stays at
-`/` with root-relative paths. See "Last Price market module" below.
+`/` with root-relative paths. See "Last Price fee haggle" below.
 
 ## Design reference
 
@@ -51,7 +52,7 @@ What was copied from it, adapted to spare keys:
   keys back, today at the house) instead of a form-first page.
 - The **manage-rooms grid of soft rounded room tiles**: two columns of
   pastel tiles (front door, Wi-Fi, Miso the cat, kitchen, plants,
-  bathroom, boiler), each with a line icon and a live status line naming
+  bathroom, heating), each with a line icon and a live status line naming
   who can open it right now. The same tiles are the room picker in the
   lend form — tap a tile to put that room on the key or take it off.
   The alarm, documents drawer and family photos get no tile: they sit in
@@ -70,22 +71,22 @@ Phone-first, solid pastel tints, no gradients. All functionality, ids,
 APIs, roles, the self-revoke sweep and the honest custom-connector
 wording are unchanged — this was a UI and copy-clarity pass only.
 
-## Last Price market module (integrated)
+## Last Price fee haggle (integrated)
 
-The deposit/cleaning-fee haggle is the Last Price market module built
-into Keys Back, adapted minimal and self-contained from the shared
-haggle engine (`haggle.py` here, from `../haggle-auntie/haggle.py`):
-same deterministic argument scoring (regular customer, competitor,
-long stay, pity, small/tidy flat, complaint), patience, named-offer
-handling ("18k", "₦18,000") and code-guarded floor, retargeted from
-market produce to the house fee. The standalone game's sweater stays
-in the standalone game.
+The deposit/cleaning-fee haggle is the Last Price fee haggle built
+into Keys Back (`haggle.py`, self-contained): deterministic argument
+scoring (regular guest, competitor, long stay, budget, small/tidy
+apartment, complaint), patience, named-offer handling ("$95",
+"95 dollars") and a code-guarded floor, applied to the house fee. The
+standalone game's sweater stays in the standalone game.
 
-- Mama Last Price opens the cleaning fee / deposit at **₦25,000**.
+- Rosa, the house manager, opens the cleaning fee / deposit at **$120**;
+  a good first argument (regular guest, leaves the place tidy, names
+  $95) typically lands at **$95**.
 - **Deepgram voice when the connector is live**: with
   `DEEPGRAM_CONNECTION_ID` set, the mic records to
   `POST /api/haggle/voice`, Deepgram STT (via the Sprites connector
-  gateway, key never on the Sprite) transcribes it, and Mama's reply
+  gateway, key never on the Sprite) transcribes it, and Rosa's reply
   comes back as Deepgram TTS audio. Without the connector the mic says
   so plainly and **typed haggle is the labelled demo fallback**
   (`POST /api/haggle`, `input_mode: "typed_demo_fallback"` everywhere).
@@ -99,7 +100,7 @@ in the standalone game.
   another round is refused (409) until the demo house is reset.
 - **The floor is guarded in code, never sent to the client.** Every
   price passes through `guard_price()` in `haggle.py`, so no argument,
-  offer, threat or plea can take the fee below Mama's secret floor;
+  offer, threat or plea can take the fee below Rosa's secret floor;
   board, haggle and evidence payloads carry no `floor_price` field.
 - **Shared Sprite, honestly**: Keys Back and the standalone Last Price
   game share one Sprite via `../shared-launcher.py` — Keys Back at
@@ -110,7 +111,7 @@ in the standalone game.
 
 ## Why this problem
 
-Everyone has lent access they never took back: the ex-flatmate who still
+Everyone has lent access they never took back: the ex-roommate who still
 has the Wi-Fi and alarm code, the cleaner from two years ago, the sitter
 with a photo of your door code, the guest on your location sharing.
 Access outliving its purpose is the same failure at work — one 2026
@@ -183,7 +184,7 @@ Keys Back applies the same discipline to the humans around your house.
 ## The field, and the lane this runs in
 
 Hack-mas Show & Tell (https://community.fly.io/c/show-tell/20) as of
-31 Dec 2026 is crowded with ugly-sweater knitters, auntie memory/promise
+31 Dec 2026 is crowded with ugly-sweater knitters, family-memory/promise
 agents, GitHub brief filers, deadline/freebie guards, and security gates
 that invite attacks on the agent (Unshakeable, Memory Customs,
 AgentPatchGate, ZeroTrust ReproLab). The closest neighbour is Bus Factor,
@@ -246,7 +247,7 @@ allowlist already stop today: a stranger with the link can ask and be
   the same sweep runs against the real date whenever the Sprite wakes;
   moving the demo clock in real mode would expire keys early in this
   app, so treat it as a demo control, not a feature.
-- **Last Price fee haggle is a demo module.** The ₦25,000 fee, Mama and
+- **Last Price fee haggle is a demo module.** The $120 fee, Rosa and
   the agreed price are seeded-demo fiction like the rest of the house;
   no real deposit is taken or held, and anyone with the link can haggle
   and press DEAL (like asking the agent). Deepgram voice is real only
@@ -282,7 +283,7 @@ python3 app.py            # same thing, direct
 
 Open the page: Maya's key is out, Leo's is coming, two keys are back.
 Ask the agent as Maya ("How do I feed Miso?" then "What's the alarm
-code?"), haggle Mama Last Price down from ₦25,000 on the cleaning fee
+code?"), haggle Rosa down from $120 toward $95 on the cleaning fee
 and press DEAL to lock the agreed fee on the board, lend a spare key
 with the demo PIN `2468`, then fast-forward
 the house calendar +3 days and watch the KEY BACK stamp land on Maya's
@@ -290,10 +291,10 @@ key, then ask as Maya again and get refused. "Reset the demo house" at
 the bottom reseeds for another take; the house notebook is never
 cleared.
 
-Tests (53: policy, room→WorkOS role mapping, board states, ask
+Tests (54: policy, room→WorkOS role mapping, board states, ask
 filtering, hero expiry sweep, lend/take-back, pickup role assignment,
 labelled local fallback, household language, persistence, custom
-WorkOS wrapper, HTTP, and the Last Price module — floor guard, no floor
+WorkOS wrapper, HTTP, and the Last Price fee haggle — floor guard, no floor
 in any client payload, DEAL locking/persistence/audit/evidence, typed
 and Deepgram-voice haggle paths):
 
@@ -364,11 +365,11 @@ python3 -m unittest discover -s tests -v
 | `DEEPGRAM_VOICE_BLOCKED` | unset | `1` labels the verified connector-prefix voice blocker (403) in evidence; typed haggle stays the labelled demo fallback |
 | `GATEWAY_BASE` | `http://sprite.internal/v1/gateway` | Sprites connector gateway base for Deepgram |
 | `DEEPGRAM_STT_MODEL` | `nova-3` | Deepgram speech-to-text model |
-| `DEEPGRAM_TTS_MODEL` | `aura-2-thalia-en` | Deepgram text-to-speech model (Mama's voice) |
+| `DEEPGRAM_TTS_MODEL` | `aura-2-thalia-en` | Deepgram text-to-speech model (Rosa's voice) |
 | `WORKOS_ROLE_CAT_SITTER` | `cat-sitter` | WorkOS role for the cat sitter (invitation) |
 | `WORKOS_ROLE_CLEANER` | `cleaner` | WorkOS role for the cleaner (invitation) |
 | `WORKOS_ROLE_GUEST` | `guest` | WorkOS role for a guest (invitation) |
-| `WORKOS_ROLE_FLATMATE` | `flatmate` | WorkOS role for a flatmate (invitation) |
+| `WORKOS_ROLE_FLATMATE` | `flatmate` | WorkOS role for a roommate (invitation; slug kept for the live dashboard) |
 | `WORKOS_ROLE_LANDLORD` | `landlord` | WorkOS role for the landlord (invitation) |
 | `WORKOS_ROLE_CUSTOM` | `custom` | WorkOS role for someone else (invitation) |
 | `WORKOS_ROLE_ROOM_FRONT_DOOR` | `room-front-door` | WorkOS room role: front door |
@@ -377,7 +378,7 @@ python3 -m unittest discover -s tests -v
 | `WORKOS_ROLE_ROOM_KITCHEN` | `room-kitchen` | WorkOS room role: kitchen |
 | `WORKOS_ROLE_ROOM_PLANTS` | `room-plants` | WorkOS room role: plants |
 | `WORKOS_ROLE_ROOM_BATHROOM` | `room-bathroom` | WorkOS room role: bathroom |
-| `WORKOS_ROLE_ROOM_BOILER` | `room-boiler` | WorkOS room role: boiler & heating |
+| `WORKOS_ROLE_ROOM_BOILER` | `room-boiler` | WorkOS room role: heating (slug kept for the live dashboard) |
 
 `.env.example` lists every variable above with the defaults filled in.
 
@@ -402,7 +403,7 @@ On `/api/evidence`, confirm before claiming anything:
   showing the borrower + room role names the dashboard must contain.
 - `seeded_demo_house: true`, `real_locks_or_codes: false` — invented
   people and codes, always.
-- `last_price`: the integrated module — `start_price: 25000`, current
+- `last_price`: the integrated module — `start_price: 120` (USD), current
   price/status, `agreed_fee` once DEAL locks it, `floor_guard` naming
   the code guard (the floor value itself is never in the payload),
   `deepgram_configured` (claim voice only if `true`; otherwise typed
@@ -419,7 +420,7 @@ On `/api/evidence`, confirm before claiming anything:
 | `GET /` | Board page: who holds a spare key right now (phone-first) |
 | `GET /rooms` | Rooms page: who can open what + ask the house agent |
 | `GET /lend` | Lend page: owner lends a spare key |
-| `GET /haggle-fee` | Haggle Fee page: Last Price market module |
+| `GET /haggle-fee` | Haggle Fee page: Last Price fee haggle with Rosa |
 | `GET /notebook` | Notebook page: dated proof + demo reset |
 | `GET /favicon.svg`, `GET /og.svg` | House-mark logo / social card |
 | `GET /api/board` | Spare keys with derived status, KEY BACK stamp, borrower + room WorkOS roles, `last_take_back`, `last_price` (current/agreed fee, never the floor), board date; never includes house-manual secrets |
@@ -427,8 +428,8 @@ On `/api/evidence`, confirm before claiming anything:
 | `POST /api/keys` | Owner lends a key (WorkOS invitation first in real mode; a failed invitation lends nothing) |
 | `POST /api/keys/<id>/take-back` | Owner takes a key back early |
 | `POST /api/clock/advance` `{days}` | Owner-only calendar fast-forward (demo); runs the expiry sweep and returns `taken_back` + `taken_back_details` with the KEY BACK stamp |
-| `POST /api/reset` | Owner-only demo reseed (audit kept; Last Price fee haggle resets to ₦25,000) |
-| `POST /api/haggle` `{text, name?}` | Last Price module: one typed haggle round over the cleaning fee/deposit (labelled demo fallback); returns Mama's reply, price, drop, reasons — never the floor |
+| `POST /api/reset` | Owner-only demo reseed (audit kept; Last Price fee haggle resets to $120) |
+| `POST /api/haggle` `{text, name?}` | Last Price module: one typed haggle round over the cleaning fee/deposit (labelled demo fallback); returns Rosa's reply, price, drop, reasons — never the floor |
 | `POST /api/haggle/deal` `{name?}` | DEAL: lock the agreed fee on the key board + house notebook (409 if already locked) |
 | `POST /api/haggle/voice` (raw audio) | Deepgram voice haggle when the connector is live: STT transcript haggled, reply returned with TTS audio; 400 naming the typed demo fallback when not configured |
 | `GET /api/audit?limit=50` | Append-only audit entries, newest first |
@@ -439,10 +440,10 @@ On `/api/evidence`, confirm before claiming anything:
 ## Files
 
 - `app.py` — server, key board, hero expiry sweep, agent answers, house notebook, page (stdlib only)
-- `haggle.py` — integrated Last Price market module: Mama Last Price fee haggle, argument scoring, code-guarded floor (adapted from the shared haggle engine; Deepgram voice wiring is in `app.py`)
+- `haggle.py` — integrated Last Price fee haggle: Rosa (house manager) fee haggle in dollars, argument scoring, code-guarded floor (Deepgram voice wiring is in `app.py`)
 - `policy.py` — rooms, borrower presets, room→WorkOS role mapping, never-lent list, question matching, access decisions
 - `workos_client.py` — Sprites custom API connector wrapper for WorkOS: AuthKit, invitations, membership role assignment + deactivation
-- `tests/test_keys_back.py` — 51 policy, house, role-mapping, wrapper, HTTP and Last Price module tests
+- `tests/test_keys_back.py` — 54 policy, house, role-mapping, wrapper, HTTP and Last Price fee-haggle tests
 - `start.sh` — executable start script (`./start.sh`, `PORT` env)
 - `.env.example` — every environment variable, defaults filled in
 - `DEMO_SCRIPT.md` — the 60-second demo script (`DEMO.md` points here)
@@ -450,7 +451,7 @@ On `/api/evidence`, confirm before claiming anything:
 - `FORM_ANSWERS.md` — submission form answers with placeholders
 
 Built for Fly Hack-mas (WorkOS partner track, M5Stack StopWatch).
-Deadline Jan 2, 08:59 Lagos.
+Deadline Jan 2, 08:59 WAT (UTC+1).
 
 
 Live verification 2026-12-31: WorkOS invitation lend (role member, room roles wifi/kitchen pending pickup), take-back invitation revoke, and expiry-sweep revoke all verified via the connector gateway with the scoped key. AuthKit code exchange still returns `invalid_client` (connector injects Bearer only, not the `client_secret` body field; refresh-token grant passes client auth but no refresh token exists without sign-in), so the labelled demo PIN picker is restored alongside WorkOS mode (`demo_pin_fallback: true` in evidence) for judges. No secret is on the Sprite.

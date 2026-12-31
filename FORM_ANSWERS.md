@@ -34,7 +34,17 @@ takes the key back itself — the board stamps it KEY BACK, the house
 notebook gets a dated line, and asking as that person is refused from
 then on. The owner can also take any key back early, one tap.
 
-Everyone has lent access they never took back: the ex-flatmate who
+Keys Back also has the integrated Last Price fee haggle: Rosa, the
+house manager, sets the cleaning fee / deposit at $120, the guest
+haggles her down toward $95 (Deepgram voice when the connector is live
+on the Sprite, typed
+haggle as a labelled demo fallback), and DEAL locks the agreed fee onto
+the key board and into the house notebook. Her floor is guarded in code
+and never sent to the client. The standalone Last Price game shares
+this Sprite at /last-price via the shared-launcher proxy; the module
+inside Keys Back is separate and its paths stay root-relative.
+
+Everyone has lent access they never took back: the ex-roommate who
 still has the Wi-Fi and alarm code, the cleaner from two years ago,
 the sitter with a photo of your door code. Access outliving its
 purpose is the problem; every lend here has an end date and the
@@ -73,8 +83,14 @@ instead of pretending.
 
 Open [LIVE URL]. The seeded demo house shows four keys: Maya the cat
 sitter (key out), Leo the cleaner (not yet), Priya the guest and Tom
-the ex-flatmate (both KEY BACK). Ask as Maya: "How do I feed Miso?"
-is answered, "What's the alarm code?" is refused. Lend a guest key
+the ex-roommate (both KEY BACK). Ask as Maya: "How do I feed Miso?"
+is answered, "What's the alarm code?" is refused. Haggle Rosa, the
+house manager, down from $120 toward $95 on the cleaning fee / deposit
+(talk to her if
+Deepgram voice is live, otherwise the typed box is the labelled demo
+fallback) and press DEAL — the agreed fee locks onto the board and
+into the notebook, and /api/evidence reports it under last_price.
+Lend a guest key
 with the demo PIN 2468, then fast-forward the house calendar +3 days
 and watch the KEY BACK stamp land on Maya's key by itself. Ask as
 Maya again: refused. `/api/evidence` shows the live mode, the
@@ -82,7 +98,7 @@ room-to-WorkOS-role mapping and the custom-connector disclosure.
 
 ## Links
 
-- Live app: [LIVE URL]
+- Live app: https://keys-back-cav23.sprites.app/ (Board; also /rooms, /lend, /haggle-fee, /notebook)
 - Repository: [REPO URL]
 - Demo video (60s): [DEMO VIDEO URL]
 - Sprite: [SPRITE NAME / URL]
@@ -91,13 +107,21 @@ room-to-WorkOS-role mapping and the custom-connector disclosure.
 
 Python 3 standard library only (no installs), WorkOS AuthKit +
 Organizations via the custom API connector wrapper, Fly Sprites for
-the persistent agent, board and notebook. `./start.sh` runs it;
-34 tests pass (`python3 -m unittest discover -s tests`).
+the persistent agent, board and notebook, plus the integrated Last
+Price fee haggle (haggle.py; Deepgram STT/TTS via the Sprites
+connector gateway when configured, typed haggle as labelled demo
+fallback). `./start.sh` runs it;
+54 tests pass (`python3 -m unittest discover -s tests`).
 
 ## Caveats
 
 Seeded demo house with invented people and codes; no real lock, alarm
-or account is touched. The calendar fast-forward is a demo control
+or account is touched, and no real deposit is taken — the $120
+cleaning fee and Rosa the house manager are demo fiction, though her floor
+guard and the DEAL lock/audit are real code. Deepgram voice is live
+only when the connector is configured on the Sprite (evidence says
+which); the standalone Last Price game at /last-price shares the
+Sprite through the shared-launcher proxy and is a separate app. The calendar fast-forward is a demo control
 standing in for waiting until Monday; for real, the same sweep runs
 on the real date whenever the Sprite wakes. Production would pair
 each room with the real thing it stands for (smart-lock code, guest

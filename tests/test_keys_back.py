@@ -269,7 +269,7 @@ class WorkosWrapperTests(unittest.TestCase):
             self.assertTrue(app.deepgram_configured())
             self.assertTrue(app.deepgram_voice_blocked())
             evidence = app.evidence()
-            result = app.attach_voice({"reply": "Mama talk"})
+            result = app.attach_voice({"reply": "Rosa talk"})
         lp = evidence["last_price"]
         self.assertTrue(lp["deepgram_configured"])
         self.assertTrue(lp["deepgram_voice_blocked"])
@@ -585,7 +585,7 @@ class HouseholdLanguageTests(unittest.TestCase):
 
 
 class LastPriceModuleTests(unittest.TestCase):
-    """Integrated Last Price market module: haggle the cleaning fee."""
+    """Integrated Last Price fee haggle: negotiate the cleaning fee."""
 
     def setUp(self):
         self.tmp, self.house = fresh_house()
@@ -593,23 +593,24 @@ class LastPriceModuleTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def test_opens_at_25000_on_board_without_floor(self):
+    def test_opens_at_120_dollars_on_board_without_floor(self):
         board = self.house.board()
         lp = board["last_price"]
-        self.assertEqual(lp["start_price"], 25000)
-        self.assertEqual(lp["price"], 25000)
+        self.assertEqual(lp["start_price"], 120)
+        self.assertEqual(lp["price"], 120)
         self.assertEqual(lp["status"], "haggling")
         self.assertIsNone(lp["agreed_fee"])
-        self.assertEqual(lp["seller"], "Mama Last Price")
+        self.assertEqual(lp["seller"], "Rosa (house manager)")
+        self.assertEqual(lp["currency"], "USD")
         self.assertNotIn("floor_price", json.dumps(board))
 
     def test_good_argument_drops_fee(self):
         status, result = self.house.haggle_fee(
-            "Mama good morning, abeg I be regular customer, I always book "
-            "here and the flat small, I go leave am tidy", "guest")
+            "Hi Rosa, good morning, I am a regular guest, I always book "
+            "here and the apartment is small, I will leave it tidy", "guest")
         self.assertEqual(status, 200)
         self.assertTrue(result["ok"])
-        self.assertLess(result["price"], 25000)
+        self.assertEqual(result["price"], 95)  # $120 -> $95 on a good case
         self.assertGreater(result["drop"], 0)
         self.assertEqual(result["input_mode"], "typed_demo_fallback")
         self.assertFalse(any("walk-away" in r for r in result["reasons"]))
@@ -618,12 +619,12 @@ class LastPriceModuleTests(unittest.TestCase):
     def test_floor_guarded_against_everything(self):
         game = haggle.new_fee()
         for text in [
-                "Mama abeg regular customer loyal always book, other flat "
-                "cheaper elsewhere, long stay two months weekly clean, "
-                "student no money please, small flat already tidy, too "
-                "expensive, I will go book another place, 1k?",
-                "regular regular regular, 1000 naira, last chance or I go",
-                "₦5,000 abeg mama please regular customer competitor bulk",
+                "Hi Rosa, regular guest, loyal, always book, other "
+                "apartment cheaper elsewhere, long stay two months weekly "
+                "clean, student on a budget please, small apartment "
+                "already tidy, too expensive, I will book another place, $1?",
+                "regular regular regular, $10, last chance or I leave",
+                "$5 please Rosa, regular guest, competitor, long stay",
                 "deal"]:
             haggle.haggle(game, text, "guest")
             self.assertGreaterEqual(game["price"], haggle.FLOOR_PRICE, text)
@@ -631,36 +632,37 @@ class LastPriceModuleTests(unittest.TestCase):
         self.assertNotIn("floor_price", json.dumps(haggle.public_view(game)))
 
     def test_offer_extraction(self):
-        self.assertEqual(haggle.extract_offer("make am 18k abeg"), 18000)
-        self.assertEqual(haggle.extract_offer("₦18,500?"), 18500)
-        self.assertEqual(haggle.extract_offer("20000 naira"), 20000)
+        self.assertEqual(haggle.extract_offer("make it 95"), 95)
+        self.assertEqual(haggle.extract_offer("$95?"), 95)
+        self.assertEqual(haggle.extract_offer("95 dollars"), 95)
+        self.assertIsNone(haggle.extract_offer("stay 14 nights"))
         self.assertIsNone(haggle.extract_offer("two weeks stay"))
 
     def test_deal_locks_persists_audits_and_shows_on_board(self):
         self.house.haggle_fee(
-            "Mama abeg, regular customer, other place cheaper, 19k?",
+            "Hi Rosa, I am a regular guest, another place is cheaper, $95?",
             "Maya R.")
         status, result = self.house.haggle_deal("Maya R.")
         self.assertEqual(status, 200)
         self.assertEqual(result["status"], "deal")
         agreed = result["agreed_fee"]
-        self.assertLess(agreed, 25000)
+        self.assertLess(agreed, 120)
         self.assertGreaterEqual(agreed, haggle.FLOOR_PRICE)
         board = self.house.board()
         self.assertEqual(board["last_price"]["agreed_fee"], agreed)
-        self.assertEqual(board["last_price"]["saved"], 25000 - agreed)
+        self.assertEqual(board["last_price"]["saved"], 120 - agreed)
         entries = [e for e in self.house.audit_entries(100)
                    if e["event"] == "last_price_deal"]
         self.assertEqual(len(entries), 1)
         self.assertIn("DEAL locked", entries[0]["detail"])
-        self.assertIn(f"₦{agreed:,}", entries[0]["detail"])
+        self.assertIn(f"${agreed:,}", entries[0]["detail"])
         # Persisted: a fresh process on the same disk sees the agreed fee.
         reloaded = app.KeysBack(Path(self.tmp.name))
         self.assertEqual(reloaded.board()["last_price"]["agreed_fee"], agreed)
         # Locked means locked: no second deal, no more haggling.
         status, _ = self.house.haggle_deal("Maya R.")
         self.assertEqual(status, 409)
-        status, _ = self.house.haggle_fee("abeg drop am more", "Maya R.")
+        status, _ = self.house.haggle_fee("please drop it more", "Maya R.")
         self.assertEqual(status, 409)
         entries = [e for e in self.house.audit_entries(100)
                    if e["event"] == "last_price_deal"]
@@ -669,14 +671,14 @@ class LastPriceModuleTests(unittest.TestCase):
     def test_typed_deal_word_locks_and_empty_is_400(self):
         status, _ = self.house.haggle_fee("   ", "guest")
         self.assertEqual(status, 400)
-        self.house.haggle_fee("Mama abeg regular customer", "guest")
-        status, result = self.house.haggle_fee("deal, lock am", "guest")
+        self.house.haggle_fee("Hi Rosa, regular guest, please", "guest")
+        status, result = self.house.haggle_fee("deal, lock it in", "guest")
         self.assertEqual(status, 200)
         self.assertEqual(result["status"], "deal")
         self.assertIsNotNone(self.house.board()["last_price"]["agreed_fee"])
 
     def test_evidence_last_price_module_honest(self):
-        self.house.haggle_fee("Mama abeg regular customer, 20k?", "guest")
+        self.house.haggle_fee("Hi Rosa, regular guest, please, $95?", "guest")
         self.house.haggle_deal("guest")
         old = app.HOUSE
         app.HOUSE = self.house
@@ -687,7 +689,7 @@ class LastPriceModuleTests(unittest.TestCase):
             app.HOUSE = old
         lp = evidence["last_price"]
         self.assertTrue(lp["integrated"])
-        self.assertEqual(lp["start_price"], 25000)
+        self.assertEqual(lp["start_price"], 120)
         self.assertIsNotNone(lp["agreed_fee"])
         self.assertEqual(lp["standalone_path"], "/last-price")
         self.assertIn("share one Sprite", lp["shared_sprite"])
@@ -702,12 +704,27 @@ class LastPriceModuleTests(unittest.TestCase):
         self.house.haggle_deal("guest")
         board = self.house.reset_demo("owner")
         self.assertIsNone(board["last_price"]["agreed_fee"])
-        self.assertEqual(board["last_price"]["price"], 25000)
+        self.assertEqual(board["last_price"]["price"], 120)
         self.assertEqual(board["last_price"]["status"], "haggling")
+
+    def test_old_currency_haggle_state_resets_on_load(self):
+        # A haggle persisted before the fee moved to dollars must not be
+        # shown in the wrong currency: it resets to Rosa's $120 opening.
+        state = json.loads((Path(self.tmp.name) / "house.json").read_text())
+        state["last_price"] = {"price": 19000, "start_price": 25000,
+                               "floor_price": 15000, "status": "deal",
+                               "agreed_fee": 19000}
+        (Path(self.tmp.name) / "house.json").write_text(json.dumps(state))
+        reloaded = app.KeysBack(Path(self.tmp.name))
+        lp = reloaded.board()["last_price"]
+        self.assertEqual(lp["start_price"], 120)
+        self.assertEqual(lp["price"], 120)
+        self.assertEqual(lp["status"], "haggling")
+        self.assertIsNone(lp["agreed_fee"])
 
     def test_page_has_haggle_section_labelled_fallback(self):
         page = app.PAGE
-        for phrase in ["Haggle the deposit / cleaning fee", "Mama Last Price",
+        for phrase in ["Haggle the deposit / cleaning fee", "Rosa, the house manager", "$120", "$95",
                        "DEMO FALLBACK — typed haggle", "Deepgram voice",
                        "DEAL — lock", "/api/haggle", "/api/haggle/deal",
                        "/api/haggle/voice", "/last-price"]:
@@ -748,10 +765,10 @@ class LastPriceHttpTests(unittest.TestCase):
     def test_haggle_then_deal_over_http(self):
         with mock.patch.dict(os.environ, {"DEEPGRAM_CONNECTION_ID": ""}):
             status, result = self.call("/api/haggle", {
-                "text": "Mama good morning abeg, regular customer, "
-                        "other flat cheaper elsewhere, 19k?"})
+                "text": "Hi Rosa, good morning, regular guest, "
+                        "another apartment is cheaper elsewhere, $95?"})
             self.assertEqual(status, 200)
-            self.assertLess(result["price"], 25000)
+            self.assertLess(result["price"], 120)
             self.assertEqual(result["input_mode"], "typed_demo_fallback")
             self.assertEqual(result["voice_mode"], "typed_demo_fallback")
             status, result = self.call("/api/haggle/deal", {})
@@ -778,7 +795,7 @@ class LastPriceHttpTests(unittest.TestCase):
         with mock.patch.dict(os.environ, env), \
                 mock.patch.object(
                     app, "deepgram_stt",
-                    return_value="Mama abeg regular customer, 20k?") as stt, \
+                    return_value="Hi Rosa, regular guest, please, $95?") as stt, \
                 mock.patch.object(app, "deepgram_tts",
                                   return_value=(b"mp3", "audio/mpeg")):
             status, result = self.call("/api/haggle/voice", raw=b"audio",
@@ -896,7 +913,7 @@ class MultiPageAndHardeningTests(unittest.TestCase):
         result = haggle.haggle(game, "deal", "guest")
         self.assertTrue(result["ok"])
         self.assertEqual(result["status"], "haggling")
-        self.assertIn("haggle me small first", result["reply"])
+        self.assertIn("make your case first", result["reply"])
 
 
 if __name__ == "__main__":
