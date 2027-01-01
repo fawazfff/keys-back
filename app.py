@@ -364,6 +364,7 @@ class KeysBack:
                 key["status"] = "expired"
                 key["workos_action"] = self._workos_take_back(key)
                 detail = {"key_id": key["id"], "person": key["person"],
+                          "email": key["email"],
                           "role_label": policy.ROLE_LABELS[key["role"]],
                           "ends_on": key["ends_on"], "stamp": "KEY BACK",
                           "reason": "time_up",
@@ -609,6 +610,7 @@ class KeysBack:
                 "board_date": self.today().isoformat(),
                 "reason": "taken_early",
                 "keys": [{"key_id": key["id"], "person": key["person"],
+                          "email": key["email"],
                           "role_label": policy.ROLE_LABELS[key["role"]],
                           "ends_on": key["ends_on"], "stamp": "KEY BACK",
                           "reason": "taken_early",
@@ -674,6 +676,14 @@ class KeysBack:
         the asker actually holds right now."""
         with self.lock:
             self._sweep_locked()
+            if re.search(r"\b(leave|return|drop off|hand back)\b.*\bkey\b",
+                         question.lower()):
+                return {"answer": "The agent takes your access back "
+                                  "itself after your key's last day. "
+                                  "For the physical key, ask the owner "
+                                  "where to leave it — that part is "
+                                  "not in this house manual.",
+                        "resource": None, "allowed": False}
             resource = policy.classify_question(question)
             if resource is None:
                 if re.search(r"\bdogs?\b", question.lower()):
@@ -683,8 +693,10 @@ class KeysBack:
                                       "plants, bathroom and heating. Ask "
                                       "the owner where the dog things live.",
                             "resource": None, "allowed": False}
-                return {"answer": "I keep the house manual: door, Wi-Fi, cat, "
-                                  "kitchen, plants, bathroom, heating. Ask me "
+                return {"answer": "I don't have a note on that in the house "
+                                  "manual — it keeps door, Wi-Fi, cat, "
+                                  "kitchen, plants, bathroom and heating. "
+                                  "Ask the owner about that one, or ask me "
                                   "about one of those.",
                         "resource": None, "allowed": False}
             label = policy.RESOURCES[resource]["label"]
@@ -1719,7 +1731,7 @@ async function refreshInner(){
      :`${esc(k.person)}'s spare key is back on its hook.`}</b><br>
    ${esc(k.role_label)} · last day was ${esc(k.ends_on)}.<br>
    <span class="meta">${esc(k.workos_action||"")}</span><br>
-   Ask as ${esc(k.person)} below — the agent will say no now.</p>`).join("");
+   ${k.email?`<button class="askas" data-ask="${esc(k.email)}">Ask the agent as ${esc(k.person.split(" ")[0])} — it will say no now</button>`:""}</p>`).join("");
  }else{hero.className="hero";hero.innerHTML="";}}
  if(has("hooks"))$("hooks").innerHTML=BOARD.keys.length?BOARD.keys.map((k,ki)=>{
   const c=countdown(k);return `
@@ -1761,7 +1773,7 @@ async function refreshInner(){
   const holders=BOARD.keys.filter(k=>k.status_now==="active"&&k.resources.includes(room));
   const coming=BOARD.keys.filter(k=>k.status_now==="scheduled"&&k.resources.includes(room));
   const state=holders.length
-   ?`Open to <b>${esc(holders.map(k=>k.person).join(", "))}</b> until ${esc(holders[0].ends_on)}`
+   ?`Open to ${holders.map(k=>`<b>${esc(k.person)}</b> until ${esc(k.ends_on)}`).join(", ")}`
    :coming.length?`Lent to ${esc(coming[0].person)} from ${esc(coming[0].starts_on)}`
    :"Nobody has this on a key";
   return `<div class="room-tile ${meta.tint}">
@@ -1781,8 +1793,10 @@ async function refreshInner(){
    ...BOARD.keys.map(k=>[k.email,`${k.person} (${k.role_label}, ${STATUS[k.status_now].toLowerCase()})`]),
    ["stranger@example.com","A stranger with the link"]];
   as.innerHTML=people.map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join("");
-  const want=sessionStorage.askAs||keep;
+  const want=keep&&people.some(([v])=>v===keep)?keep:sessionStorage.askAs;
   if(people.some(([v])=>v===want)) as.value=want;
+  if(sessionStorage.askAs&&as.value===sessionStorage.askAs)
+   sessionStorage.removeItem("askAs");
  }
  const role=$("l-role");
  if(role&&!role.options.length){
@@ -1810,7 +1824,7 @@ async function refreshInner(){
  }
  if(has("clockmeta"))$("clockmeta").textContent=`Today at the house: ${BOARD.today}`+
   (BOARD.clock_offset_days?` (fast-forwarded +${BOARD.clock_offset_days} days for the demo)`:"");
- if(has("audit")){const au=(await api("/api/audit?limit=15")).body.entries||[];
+ if(has("audit")){const au=(await api("/api/audit?limit=50")).body.entries||[];
  $("audit").innerHTML=au.length?au.map(e=>
   `<div><b>${esc(NOTEBOOK[e.event]||e.event)}</b> — ${esc(e.detail)}<br>
    <span class="meta">${esc(e.ts)} · by ${esc(e.actor)}</span></div>`).join("")
@@ -1911,9 +1925,9 @@ function renderHaggle(lp){
  $("haggle-deal").disabled=lp.status!=="haggling";
  $("haggle-deal").textContent=lp.status==="deal"?`DEAL LOCKED — ${dollars(lp.agreed_fee)}`
   :`DEAL — lock ${dollars(lp.price)}`;
- $("haggle-voicenote").textContent=lp.deepgram_configured
+ $("haggle-voicenote").textContent=lp.voice_mode==="deepgram_live"
   ?"Deepgram voice is live on this Sprite — tap Talk to Rosa and haggle out loud; she replies in her own voice."
-  :"Deepgram voice is not configured on this Sprite yet, so the mic is off and typed haggle is the labelled demo fallback.";
+  :(lp.voice_note||"Deepgram voice is not configured on this Sprite yet, so the mic is off and typed haggle is the labelled demo fallback.");
 }
 function speakRosa(r){
  if(r&&r.audio_b64){try{const a=new Audio(`data:${r.audio_mime||"audio/mpeg"};base64,${r.audio_b64}`);
@@ -1940,8 +1954,8 @@ if(has("haggle-deal"))$("haggle-deal").onclick=()=>hagglePost("/api/haggle/deal"
 let haggleRecorder=null,haggleChunks=[];
 if(has("haggle-mic"))$("haggle-mic").onclick=async()=>{
  if(haggleRecorder&&haggleRecorder.state==="recording"){haggleRecorder.stop();return;}
- if(!(BOARD&&BOARD.last_price&&BOARD.last_price.deepgram_configured)){
-  HAGGLE_MSG="Deepgram voice is not live yet — use the typed demo fallback below.";
+ if(!(BOARD&&BOARD.last_price&&BOARD.last_price.voice_mode==="deepgram_live")){
+  HAGGLE_MSG=(BOARD&&BOARD.last_price&&BOARD.last_price.voice_note)||"Deepgram voice is not live yet — use the typed demo fallback below.";
   renderHaggle(BOARD.last_price);return;}
  try{
   if(!navigator.mediaDevices||!window.MediaRecorder)

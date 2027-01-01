@@ -1058,5 +1058,66 @@ class NormalUserPersonaTests(unittest.TestCase):
         self.assertIsNone(haggle.extract_offer("i stay 3 nights, do you mind"))
 
 
+class Phase1PersonaTests(unittest.TestCase):
+    """Regressions from the 4-persona cold live round (2027-01-01):
+    Yusuf (guest), Bruno (cleaner), Chen (haggle), Dana (take-back)."""
+
+    def test_wifi_code_is_wifi_door_password_is_door(self):
+        self.assertEqual(policy.classify_question("What's the wifi code?"),
+                         "wifi")
+        self.assertEqual(policy.classify_question("What's the door password?"),
+                         "front_door")
+        self.assertEqual(policy.classify_question("alarm code please"),
+                         "alarm")
+        self.assertEqual(policy.classify_question("Wi\u2011Fi password?"),
+                         "wifi")
+        self.assertEqual(policy.classify_question("entry passcode?"),
+                         "front_door")
+
+    def test_no_deal_and_spelled_offer_do_not_lock(self):
+        game = haggle.new_fee()
+        haggle.haggle(game, "Hi Rosa, regular guest, leave it tidy, $95?",
+                      "Chen")
+        self.assertEqual(game["price"], 95)
+        result = haggle.haggle(
+            game, "No deal yet, that's still too much. I'll pay ninety.",
+            "Chen")
+        self.assertEqual(result["status"], "haggling")
+        self.assertIsNone(game["agreed_fee"])
+        self.assertEqual(haggle.extract_offer("I'll pay ninety"), 90)
+        self.assertEqual(haggle.extract_offer("ninety-five dollars"), 95)
+        self.assertEqual(haggle.extract_offer("can you do eighty?"), 80)
+        self.assertIsNone(haggle.extract_offer("staying ninety nights"))
+        # A plain yes still locks.
+        result = haggle.haggle(game, "deal", "Chen")
+        self.assertEqual(result["status"], "deal")
+
+    def test_returning_month_tiny_arguments_heard(self):
+        game = haggle.new_fee()
+        result = haggle.haggle(
+            game, "Hi Rosa, returning guest staying for a month, "
+                  "tiny flat, just me", "Ingrid")
+        self.assertLess(result["price"], 120)
+        self.assertTrue(any("regular" in r for r in result["reasons"]))
+
+    def test_no_note_and_leave_key_answers_plain(self):
+        tmp, house = fresh_house()
+        try:
+            bins = house.ask("maya@example.com", False, "Where are the bins?")
+            self.assertIn("don't have a note on that", bins["answer"])
+            leave = house.ask("maya@example.com", False,
+                              "Where do I leave the key when I go?")
+            self.assertIn("physical key", leave["answer"])
+            self.assertNotIn("4815", leave["answer"])
+        finally:
+            tmp.cleanup()
+
+    def test_hero_ask_picker_and_voice_label_fixes_in_page(self):
+        self.assertNotIn("below — the agent will say no", app.PAGE)
+        self.assertIn('sessionStorage.removeItem("askAs")', app.PAGE)
+        self.assertIn('lp.voice_mode==="deepgram_live"', app.PAGE)
+        self.assertIn("/api/audit?limit=50", app.PAGE)
+
+
 if __name__ == "__main__":
     unittest.main()

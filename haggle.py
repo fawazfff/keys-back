@@ -29,7 +29,9 @@ ARGUMENTS = [
     ("regular", 25,
      [r"regular (guest|customer|visitor)", r"\bregular\b", r"loyal",
       r"always (book|stay|come)", r"every (week|month|time)",
-      r"stayed (here )?before", r"book again", r"repeat (guest|booking)"],
+      r"stayed (here )?before", r"book again", r"repeat (guest|booking)",
+      r"returning (guest|visitor)", r"booked (here )?before",
+      r"(second|third) (stay|visit|booking)", r"stayed (twice|here twice)"],
      "you are a regular guest"),
     ("competitor", 22,
      [r"other (apartment|place|house|listing|host)",
@@ -43,7 +45,9 @@ ARGUMENTS = [
      [r"\bbulk\b", r"long stay", r"stay(ing)? (for )?(two|three|four|\d+)",
       r"(two|three|four|\d+) (weeks|months|nights)",
       r"every week", r"weekly clean", r"many (nights|days)",
-      r"book(ing)? (many|again and again)"],
+      r"book(ing)? (many|again and again)",
+      r"stay(ing)? for a (month|few weeks)", r"\ba month\b",
+      r"month-long", r"whole month"],
      "you are staying a while"),
     ("pity", 15,
      [r"student", r"no money", r"on a budget", r"\bbroke\b",
@@ -51,10 +55,12 @@ ARGUMENTS = [
       r"help me out", r"tight (this month|right now)"],
      "you asked politely"),
     ("quality", 12,
-     [r"already (tidy|clean|neat)", r"small (apartment|place|unit)",
+     [r"already (tidy|clean|neat)", r"(small|tiny) (apartment|place|unit|flat)",
       r"one bedroom|1 bedroom|single room|studio", r"light clean",
-      r"no (party|mess|damage)", r"i('ll| will) (clean|tidy)",
-      r"leave (it|the \w+) (clean|tidy)", r"leave it as i found"],
+      r"no (party|mess|damage|guests)", r"i('ll| will) (clean|tidy)",
+      r"leave (it|the \w+) (clean|tidy)", r"leave it as i found",
+      r"just me\b", r"only me\b", r"solo (stay|trip|guest)",
+      r"strip the bed", r"wash (the )?(towels|sheets|dishes)"],
      "the place is small and you will leave it tidy"),
     ("complaint", 5,
      [r"too expensive", r"fee (is )?(high|too much)",
@@ -75,6 +81,11 @@ RUDE = [r"\bstupid\b", r"\bthief\b", r"\bscam\b", r"\bfool\b",
         r"shut up", r"rip-?off"]
 DEAL = [r"\bdeal\b", r"agreed|i agree", r"i('ll| will) pay",
         r"i accept", r"lock it in", r"sounds good"]
+# "No deal yet" / "don't lock it in" contain deal words but mean the
+# opposite; they must never lock the fee (found live 2027-01-01).
+DEAL_NEGATED = [r"\bno deal\b", r"not (a |the )?deal", r"don'?t lock",
+                r"do not lock", r"not agreed", r"don'?t agree",
+                r"not yet\b.*\b(deal|lock)\b", r"\b(deal|lock)\b.*\bnot yet\b"]
 
 
 def _money(n):
@@ -139,16 +150,61 @@ def public_view(game):
     }
 
 
+_ONES = {"zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
+         "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+         "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14,
+         "fifteen": 15, "sixteen": 16, "seventeen": 17, "eighteen": 18,
+         "nineteen": 19}
+_TENS = {"twenty": 20, "thirty": 30, "forty": 40, "fifty": 50,
+         "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90}
+_NUM_WORD = (r"(?:one hundred(?: and)?(?: (?:"
+             + "|".join(_TENS) + r")(?:[- ](?:"
+             + "|".join(list(_ONES)[1:10]) + r"))?)?|(?:"
+             + "|".join(_TENS) + r")(?:[- ](?:"
+             + "|".join(list(_ONES)[1:10]) + r"))?|(?:"
+             + "|".join(list(_ONES)[10:]) + r"))")
+
+
+def _word_number(phrase):
+    parts = phrase.replace("-", " ").split()
+    total, current = 0, 0
+    for part in parts:
+        if part == "and":
+            continue
+        if part == "hundred":
+            current = (current or 1) * 100
+        elif part in _TENS:
+            current += _TENS[part]
+        elif part in _ONES:
+            current += _ONES[part]
+        else:
+            return None
+    return total + current
+
+
 def extract_offer(text):
-    """A dollar amount the guest named: '$95', '95 dollars' or 'make it 95'."""
+    """A dollar amount the guest named: '$95', '95 dollars', 'make it 95'
+    — or spelled out, as people type/say it: "I'll pay ninety",
+    "ninety-five dollars". A spelled counter-offer is still an offer,
+    never a deal acceptance at Rosa's price."""
     t = text.lower()
     for pattern in (r"\$\s*(\d+(?:\.\d+)?)",
                     r"(\d+(?:\.\d+)?)\s*(?:dollars|bucks|usd)\b",
-                    r"(?:make it|how about|offer|pay|can we do|could you do)\s*\$?(\d+(?:\.\d+)?)\b",
+                    r"(?:make it|how about|offer|pay|can we do|could you do|can you do)\s*\$?(\d+(?:\.\d+)?)\b",
                     r"\bdo\s+\$?(\d+(?:\.\d+)?)\s*(?:\?|please\b|$)"):
         m = re.search(pattern, t)
         if m:
             return int(round(float(m.group(1))))
+    for pattern in (r"\$\s*(" + _NUM_WORD + r")\b",
+                    r"\b(" + _NUM_WORD + r")\s*(?:dollars|bucks|usd)\b",
+                    r"(?:make it|how about|offer|pay|can we do|could you do|can you do)\s+\$?("
+                    + _NUM_WORD + r")\b",
+                    r"\bdo\s+(" + _NUM_WORD + r")\s*(?:\?|please\b|$)"):
+        m = re.search(pattern, t)
+        if m:
+            value = _word_number(m.group(1))
+            if value is not None:
+                return value
     return None
 
 
@@ -197,7 +253,8 @@ def haggle(game, text, player="Guest"):
     # not lock the fee at Rosa's price just because it contains "I will
     # pay". Only deal talk with no lower offer attached accepts.
     offer = extract_offer(t)
-    deal_talk = _hits(DEAL, t) and not (offer is not None and offer < prev)
+    deal_talk = (_hits(DEAL, t) and not _hits(DEAL_NEGATED, t)
+                 and not (offer is not None and offer < prev))
     # Deal accepted at current price (only meaningful once price has moved or round > 1)
     if deal_talk and game["round"] > 1:
         return _close_deal(game, player, prev, text)

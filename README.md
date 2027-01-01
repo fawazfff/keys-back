@@ -292,7 +292,7 @@ key, then ask as Maya again and get refused. "Reset the demo house" at
 the bottom reseeds for another take; the house notebook is never
 cleared.
 
-Tests (62: policy, room→WorkOS role mapping, board states, ask
+Tests (68: policy, room→WorkOS role mapping, board states, ask
 filtering, hero expiry sweep, lend/take-back, pickup role assignment,
 labelled local fallback, household language, persistence, custom
 WorkOS wrapper, HTTP, and the Last Price fee haggle — floor guard, no floor
@@ -444,7 +444,7 @@ On `/api/evidence`, confirm before claiming anything:
 - `haggle.py` — integrated Last Price fee haggle: Rosa (house manager) fee haggle in dollars, argument scoring, code-guarded floor (Deepgram voice wiring is in `app.py`)
 - `policy.py` — rooms, borrower presets, room→WorkOS role mapping, never-lent list, question matching, access decisions
 - `workos_client.py` — Sprites custom API connector wrapper for WorkOS: AuthKit, invitations, membership role assignment + deactivation
-- `tests/test_keys_back.py` — 54 policy, house, role-mapping, wrapper, HTTP and Last Price fee-haggle tests
+- `tests/test_keys_back.py` — 68 policy, house, role-mapping, wrapper, HTTP and Last Price fee-haggle tests
 - `photos/` — four self-hosted WebP photographs (Pexels License, credits above)
 - `start.sh` — executable start script (`./start.sh`, `PORT` env)
 - `.env.example` — every environment variable, defaults filled in

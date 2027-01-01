@@ -19,7 +19,8 @@ RESOURCES = {
         "label": "Front door",
         "note": "Demo door code 4815. Pull the door shut until it clicks; "
                 "the top lock sticks if you rush it.",
-        "words": ["door", "code", "lock", "key", "get in", "enter", "entrance"],
+        "words": ["door", "code", "passcode", "lock", "key", "get in",
+                  "enter", "entrance"],
     },
     "wifi": {
         "label": "Wi-Fi",
@@ -202,7 +203,23 @@ def classify_question(text: str) -> str | None:
     dog-only questions classify as nothing and the agent says so
     plainly instead of refusing a cat room the asker never asked for.
     """
-    lowered = (text or "").lower()
+    # Normal typing/paste variants: curly apostrophes and the several
+    # Unicode hyphens people paste in "Wi-Fi" all mean the plain thing.
+    lowered = (text or "").lower().replace("\u2019", "'")
+    lowered = re.sub(r"[\u2010-\u2015\u2212]", "-", lowered)
+    # Explicit pairings beat single keywords: "wifi code" is the Wi-Fi
+    # password (not the door code) and "door password" is the door code
+    # (not Wi-Fi) — longest-keyword alone got both backwards live.
+    if re.search(r"\b(alarm|burglar)\b", lowered):
+        return "alarm"
+    if re.search(r"\b(wifi|wi-fi|wi fi|internet|network|router)\b", lowered) \
+            and re.search(r"\b(code|passcode|password|pasword|passwrd)\b",
+                          lowered):
+        return "wifi"
+    if re.search(r"\b(door|entrance|entry|front)\b", lowered) \
+            and re.search(r"\b(code|passcode|password|pasword|passwrd|lock)\b",
+                          lowered):
+        return "front_door"
     dog_only = bool(re.search(r"\bdogs?\b", lowered)) and not re.search(
         r"\b(cat|kitty|miso)\b", lowered)
     best, best_len = None, 0
