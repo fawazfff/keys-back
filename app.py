@@ -57,8 +57,8 @@ import workos_client
 BASE = Path(__file__).resolve().parent
 
 # Real photographs, self-hosted under photos/ (never hotlinked). All four
-# are Pexels License (free to use); credits also in the page footer and
-# README. The whitelist below is the only static-file route: no directory
+# are Pexels License (free to use); credits live in photos/CREDITS.md,
+# the evidence JSON and README, not in the visible UI. The whitelist below is the only static-file route: no directory
 # listing, no path traversal.
 PHOTOS = {
     "hotel-key-rack.webp": {
@@ -370,11 +370,13 @@ class KeysBack:
                           "reason": "time_up",
                           "workos_action": key["workos_action"]}
                 taken.append(detail)
+                extra = ("" if key["workos_action"].startswith(
+                    LOCAL_FALLBACK) else f" {key['workos_action']}")
                 self.audit("key_expired_taken_back", actor,
                            f"KEY BACK: {key['person']}'s "
                            f"{policy.ROLE_LABELS[key['role']]} spare key "
                            f"ended {key['ends_on']}; the agent took it back "
-                           f"itself. {key['workos_action']}", key)
+                           f"itself.{extra}", key)
         if taken:
             self.state["last_take_back"] = {
                 "board_date": today, "reason": "time_up", "keys": taken}
@@ -588,10 +590,13 @@ class KeysBack:
             self.state["last_take_back"] = None  # new lend, new story
             self.state["keys"].append(key)
             self._save_state()
+            extra = ("" if key["workos_action"].startswith(LOCAL_FALLBACK)
+                     else f" {key['workos_action']}")
+            rooms = ", ".join(policy.RESOURCES[r]["label"]
+                              for r in key["resources"])
             self.audit("key_lent", actor,
                        f"{person} ({policy.ROLE_LABELS[role]}) "
-                       f"{starts_on} to {ends_on}: "
-                       f"{', '.join(key['resources'])}. {key['workos_action']}",
+                       f"{starts_on} to {ends_on}: {rooms}.{extra}",
                        key)
         return 201, {"key": {**key, "status_now": policy.key_status(
             key, self.today().isoformat())}}
@@ -616,10 +621,11 @@ class KeysBack:
                           "reason": "taken_early",
                           "workos_action": key["workos_action"]}]}
             self._save_state()
+            extra = ("" if key["workos_action"].startswith(LOCAL_FALLBACK)
+                     else f" {key['workos_action']}")
             self.audit("key_taken_back_early", actor,
                        f"KEY BACK: {key['person']}'s spare key taken back "
-                       f"early, before {key['ends_on']}. "
-                       f"{key['workos_action']}", key)
+                       f"early, before {key['ends_on']}.{extra}", key)
             return 200, {"key": {**key, "status_now": "revoked"}}
 
     def link_sign_in(self, email: str, user_id: str) -> dict:
@@ -1048,12 +1054,7 @@ PAGE = """<!doctype html>
 html,body{overflow-x:clip}
 body{margin:0;font-family:var(--sans);color:var(--cream);
 background-color:var(--walnut);
-background-image:
-radial-gradient(circle,var(--hole) 9px,transparent 10px),
-radial-gradient(circle,var(--hole) 9px,transparent 10px),
-repeating-linear-gradient(90deg,transparent 0 218px,var(--walnut-deep) 218px 220px);
-background-size:440px 240px,440px 240px,100% 100%;
-background-position:30px 110px,250px 230px,0 0;
+background-image:repeating-linear-gradient(90deg,transparent 0 218px,var(--walnut-deep) 218px 220px);
 -webkit-font-smoothing:antialiased}
 main{max-width:1240px;margin:0 auto;padding:22px 36px 56px;display:grid;gap:26px;
 grid-template-columns:minmax(0,1fr)}
@@ -1078,8 +1079,8 @@ nav.pages a.active{color:var(--cream);border-bottom-color:var(--brass-bright)}
 nav.pages a.cross{margin-left:auto;color:var(--brass-light)}
 /* hero: sparse Swiss type, one big key, negative space (ref 2) */
 .greeting{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);
-gap:40px;align-items:center;min-height:430px}
-.greeting h2{font-family:var(--serif);font-size:66px;line-height:1.02;font-weight:600;
+gap:40px;align-items:center}
+.greeting h2{font-family:var(--serif);font-size:62px;line-height:1.02;font-weight:600;
 margin:0 0 18px;max-width:11em;color:var(--cream);overflow-wrap:break-word}
 .greeting h2 em{font-style:normal;color:var(--cream)}
 .greeting p{margin:0;font-size:17px;line-height:1.6;color:var(--cream-dim);max-width:34em}
@@ -1099,22 +1100,23 @@ box-shadow:inset 0 0 0 1.5px var(--brass-bright)}
 .hero-key svg{width:min(300px,70vw);height:auto;filter:drop-shadow(18px 24px 18px var(--shadow-soft))}
 /* real photographs on the walnut panel: framed like the key rack itself */
 .photo{margin:0;min-width:0}
-.photo img{display:block;width:100%;height:100%;object-fit:cover;
+.photo img{display:block;width:100%;height:100%;object-fit:cover;background:var(--walnut-deep);
 border:1px solid var(--brass-dark);box-shadow:14px 22px 24px var(--shadow-soft)}
 .photo figcaption{font-size:12.5px;line-height:1.55;color:var(--cream-dim);
 margin-top:9px}
 .photo figcaption a{color:var(--cream-dim)}
 .card .photo figcaption{color:var(--muted)}
 .card .photo figcaption a{color:var(--muted)}
-.hero-photo{position:relative;justify-self:end;width:min(430px,100%)}
-.hero-photo img{aspect-ratio:4/5}
+.hero-photo{position:relative;justify-self:end;width:min(364px,100%)}
+.hero-photo img{aspect-ratio:4/5;object-position:center 32%}
 .hero-photo .hero-tag{position:absolute;left:-34px;bottom:34px;width:118px;
 transform:rotate(-6deg);filter:drop-shadow(10px 14px 12px var(--shadow-soft))}
-.wide-photo img{aspect-ratio:16/5.2}
-.lend-photo{margin:2px 0 20px}
-.lend-photo img{aspect-ratio:16/4.8;object-position:center 42%}
-.notebook-photo{margin:2px 0 18px}
-.notebook-photo img{aspect-ratio:16/6.4;object-position:center 56%}
+.wide-photo img{aspect-ratio:4/5;object-position:center 30%}
+.lend-top{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:28px;align-items:start;margin-bottom:20px}
+.lend-photo img{aspect-ratio:3/2;object-position:center 42%}
+.notebook-grid{display:grid;grid-template-columns:minmax(0,1fr) 252px;gap:30px;align-items:start}
+.notebook-photo img{aspect-ratio:3/4;object-position:center 40%}
+.locked-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:34px;align-items:start}
 .page-head h2{font-family:var(--serif);font-size:52px;line-height:1.05;font-weight:600;
 margin:10px 0 12px;color:var(--cream)}
 .page-head p{margin:0;font-size:16.5px;line-height:1.6;color:var(--cream-dim);max-width:38em}
@@ -1143,15 +1145,15 @@ font-weight:700;padding:6px 20px;font-size:34px;transform:rotate(-3deg);
 animation:slam .45s cubic-bezier(.22,1,.36,1)}
 .hero p{margin:16px auto 0;font-size:16px;line-height:1.6;max-width:52ch}
 .hero .meta{color:var(--muted)}
-@keyframes slam{0%{transform:rotate(-3deg) scale(2.1);opacity:0}
-60%{transform:rotate(-3deg) scale(.94);opacity:1}100%{transform:rotate(-3deg) scale(1)}}
+@keyframes slam{0%{transform:rotate(-3deg) scale(1.6)}
+60%{transform:rotate(-3deg) scale(.96)}100%{transform:rotate(-3deg) scale(1)}}
 /* the wall of hooks: brass oval tags hanging in rows (ref 1) */
 .board-panel{background:transparent}
 .hooks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:64px 34px;
 padding:58px 6px 18px}
 .key{position:relative;text-align:center;background:var(--brass);color:var(--engrave);
 border-radius:50% 50% 50% 50%/16% 16% 16% 16%;
-padding:58px 30px 46px;min-height:430px;display:flex;flex-direction:column;
+padding:52px 28px 38px;min-height:372px;display:flex;flex-direction:column;
 box-shadow:inset 0 0 0 2px var(--brass-dark),inset 0 0 0 9px var(--brass),
 inset 0 0 0 10.5px var(--brass-dark),14px 22px 24px var(--shadow-soft);
 transform:rotate(var(--tilt,-1.1deg));transform-origin:50% -44px;
@@ -1180,20 +1182,20 @@ line-height:1.15;text-shadow:0 1px 0 var(--brass-light)}
 .countdown span{display:block;font-family:var(--sans);font-size:12.5px;font-weight:400;
 margin-top:5px;line-height:1.5}
 .countdown.urgent{color:var(--red-deep)}
-.rooms{font-size:13.5px;margin-top:14px;line-height:1.65}
+.rooms{font-size:14.5px;margin-top:14px;line-height:1.65}
 .room-tags{display:block}
 .room-tags span{display:inline}
 .room-tags span+span::before{content:" · "}
-.key .meta{color:var(--engrave);font-size:12.5px}
+.key .meta{color:var(--engrave);font-size:13px}
 .key.expired,.key.revoked{background:var(--brass-dull);
 box-shadow:inset 0 0 0 2px var(--brass-dark),inset 0 0 0 9px var(--brass-dull),
 inset 0 0 0 10.5px var(--brass-dark),14px 22px 24px var(--shadow-soft)}
 .key .actions{display:grid;gap:9px;margin-top:auto;padding-top:18px;justify-items:center}
-.stamp{display:inline-block;border:2.5px solid var(--red);color:var(--red);font-weight:700;
+.stamp{display:inline-block;border:3px solid var(--red-deep);color:var(--red-deep);background:rgba(251,243,223,.55);font-weight:700;
 padding:3px 12px;transform:rotate(-3deg);font-size:14px;margin-top:12px;
 animation:stampin .4s cubic-bezier(.22,1,.36,1)}
-@keyframes stampin{0%{transform:rotate(-3deg) scale(1.9);opacity:0}
-100%{transform:rotate(-3deg) scale(1);opacity:1}}
+@keyframes stampin{0%{transform:rotate(-3deg) scale(1.5)}
+100%{transform:rotate(-3deg) scale(1)}}
 .board-empty{grid-column:1/-1;color:var(--cream-dim);text-align:center;
 padding:40px 16px;font-size:16px;line-height:1.7}
 .skeleton{border:2px solid var(--brass-dark);border-radius:50%/11%;color:var(--cream-dim);
@@ -1212,7 +1214,7 @@ padding:20px 0}
 .room-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:58px 30px;
 padding:52px 6px 10px}
 .room-tile{position:relative;text-align:center;width:min(216px,100%);margin:0 auto;background:var(--brass);color:var(--engrave);
-border-radius:50% 50% 50% 50%/20% 20% 20% 20%;padding:52px 24px 42px;min-height:308px;
+border-radius:50% 50% 50% 50%/20% 20% 20% 20%;padding:40px 22px 30px;min-height:218px;
 display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
 box-shadow:inset 0 0 0 2px var(--brass-dark),inset 0 0 0 8px var(--brass),
 inset 0 0 0 9.5px var(--brass-dark),12px 18px 20px var(--shadow-soft);
@@ -1237,7 +1239,7 @@ line-height:1.1;text-shadow:0 1px 0 var(--brass-light)}
 .locked h3{margin:0 0 14px;font-family:var(--serif);font-size:26px;font-weight:600;
 color:var(--cream)}
 .locked ul{list-style:none;margin:0;padding:0;display:grid;
-grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 30px}
+grid-template-columns:minmax(0,1fr);gap:0}
 .locked li{display:flex;align-items:baseline;gap:10px;font-size:15px;color:var(--cream);
 border-bottom:1px solid var(--brass-dark);padding-bottom:12px;flex-wrap:wrap}
 .locked svg{width:16px;height:16px;stroke:var(--brass-light);fill:none;stroke-width:1.8;
@@ -1278,7 +1280,7 @@ form{display:grid;gap:18px}
 padding:46px 4px 6px}
 .checks label.room-pick{position:relative;text-align:center;width:min(216px,100%);margin:0 auto;background:var(--walnut);
 color:var(--cream-dim);border-radius:50% 50% 50% 50%/20% 20% 20% 20%;
-padding:48px 22px 38px;min-height:288px;display:flex;flex-direction:column;
+padding:44px 20px 34px;min-height:208px;display:flex;flex-direction:column;
 align-items:center;justify-content:center;gap:7px;cursor:pointer;font-weight:400;
 box-shadow:inset 0 0 0 2px var(--brass-dark),10px 16px 18px var(--shadow-soft);
 transition:transform .2s ease,background .2s ease,color .2s ease}
@@ -1303,6 +1305,13 @@ stroke-linecap:round;stroke-linejoin:round}
 display:block;line-height:1.1}
 .checks label.room-pick .meta{color:inherit;font-size:12.5px}
 .checks .onoff{font-size:13px;font-weight:500}
+.role-chips{display:flex;flex-wrap:wrap;gap:9px}
+.role-chips button{min-height:46px;padding:9px 17px;border-radius:999px}
+.role-chips button[aria-pressed="true"]{background:var(--walnut);border-color:var(--walnut);color:var(--cream)}
+.date-presets{display:flex;flex-wrap:wrap;gap:9px;align-items:center}
+.date-presets .meta{color:var(--muted)}
+.date-presets button{min-height:44px;padding:8px 15px;border-radius:999px}
+.date-presets button[aria-pressed="true"]{background:var(--walnut);border-color:var(--walnut);color:var(--cream)}
 .authbox label{max-width:440px}
 .askrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
 #answer{font-size:15.5px;line-height:1.65;border-left:3px solid var(--brass);
@@ -1374,7 +1383,7 @@ main{padding:20px 26px 48px}
 .locked ul{grid-template-columns:1fr}
 .page-head h2{font-size:44px}
 .hero-photo{width:min(340px,100%)}
-.wide-photo img{aspect-ratio:16/8}}
+.locked-grid{grid-template-columns:minmax(0,1fr) 240px}}
 /* phone */
 @media(max-width:640px){
 main{padding:16px 18px 44px;gap:22px}
@@ -1382,23 +1391,30 @@ main{padding:16px 18px 44px;gap:22px}
 .topbar h1{font-size:30px}
 .topbar .where{order:3;width:100%}
 .topbar .today{margin-left:auto}
-nav.pages{gap:18px}
+nav.pages{gap:16px}
 nav.pages a{font-size:14.5px}
-nav.pages a.cross{margin-left:0}
+nav.pages a.cross{display:none}
 .greeting{grid-template-columns:minmax(0,1fr);min-height:0;gap:8px;padding-top:8px}
 .greeting h2{font-size:41px}
 .greeting p{font-size:16px}
 .hero-key{padding:26px 0 6px}
 .hero-key svg{width:min(210px,58vw)}
 .hero-photo{justify-self:stretch;width:100%;margin-top:14px}
-.hero-photo img{aspect-ratio:16/11}
-.hero-photo .hero-tag{left:auto;right:10px;bottom:42px;width:92px}
-.wide-photo img,.lend-photo img,.notebook-photo img{aspect-ratio:16/10}
+.hero-photo img{aspect-ratio:5/4;object-position:center 28%}
+.hero-photo .hero-tag{left:auto;right:10px;bottom:16px;width:92px}
+.lend-top,.notebook-grid,.locked-grid{grid-template-columns:minmax(0,1fr);gap:18px}
+.lend-photo img{aspect-ratio:16/10}
+.notebook-photo img{aspect-ratio:21/9;object-position:center 42%}
+.wide-photo img{aspect-ratio:16/10;object-position:center 32%}
 .page-head h2{font-size:40px}
 .hooks{grid-template-columns:minmax(0,1fr);gap:58px;padding:54px 18px 8px}
 .key{min-height:0;padding:54px 34px 42px}
-.room-grid{grid-template-columns:minmax(0,1fr);gap:54px;padding:50px 18px 6px}
-.checks{grid-template-columns:minmax(0,1fr);gap:50px;padding:44px 18px 4px}
+.room-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:52px 16px;padding:50px 2px 6px}
+.room-tile{padding:42px 14px 30px;min-height:224px}
+.room-tile b{font-size:21px}
+.checks{grid-template-columns:repeat(2,minmax(0,1fr));gap:50px 16px;padding:44px 2px 4px}
+.checks label.room-pick{padding:40px 12px 28px;min-height:212px}
+.checks label.room-pick b{font-size:20px}
 .glance{grid-template-columns:1fr;gap:12px}
 .stat .n{font-size:38px}
 .grid2{grid-template-columns:1fr}
@@ -1458,7 +1474,6 @@ nav.pages a.cross{margin-left:0}
   <rect x="225" y="276" width="28" height="13" rx="4" style="fill:var(--brass)"/>
   <rect x="225" y="306" width="21" height="13" rx="4" style="fill:var(--brass)"/>
  </g></svg>
- <figcaption>The real thing: a hotel key rack. Photo by <a href="https://www.pexels.com/photo/a-row-of-bells-hanging-on-a-wooden-shelf-27101225/">Alex Gonzo</a>, Pexels License.</figcaption>
 </figure>
 </div>
 <section class="hero" id="hero" aria-live="polite"></section>
@@ -1478,8 +1493,16 @@ nav.pages a.cross{margin-left:0}
 <!--page:board-->
 
 <section class="card" id="pincard-board"><h2>Owner actions</h2>
-<p class="sub">Taking a key back early (and fast-forwarding the calendar) is owner-only. In this demo house the owner's PIN stands in for signing in; it is remembered on this tab as you move between pages.</p>
-<div class="authbox"></div><p class="meta" id="msg-board"></p></section>
+<p class="sub">Taking a key back early is owner-only. In this demo house
+the owner's PIN stands in for signing in.</p>
+<div class="authbox"></div>
+<h3 style="font-family:var(--serif);font-size:24px;margin:22px 0 6px">Fast-forward the house calendar <span class="meta">(demo)</span></h3>
+<p class="sub" style="margin-bottom:12px">Jump past a key's last day and watch the agent take it back itself.
+For real, the same check runs on the real date whenever the Sprite wakes up.</p>
+<div class="clock"><span class="meta" id="clockmeta"></span>
+<button id="plus1" type="button">Tomorrow →</button>
+<button id="plus3" type="button">+3 days →</button></div>
+<p class="meta" id="msg-board"></p></section>
 <!--/page-->
 <!--page:rooms-->
 <section class="board-panel" aria-label="Rooms in this house">
@@ -1488,19 +1511,17 @@ nav.pages a.cross{margin-left:0}
  <div class="room-grid" id="roomgrid"><div class="skeleton">Labelling the hooks…</div></div>
  <div class="locked">
   <h3>Never lent, to anyone</h3>
-  <ul id="lockedlist"></ul>
-  <p class="meta" style="margin:10px 0 0">These have no spare key at all — that is
-  in the code, not just this page. No lend can include them.</p>
+  <div class="locked-grid">
+  <div><ul id="lockedlist"></ul>
+  <p class="meta" style="margin:14px 0 0">These have no spare key at all — that is
+  in the code, not just this page. No lend can include them.</p></div>
+  <figure class="photo wide-photo">
+   <img src="/photos/key-pegboard.webp" width="1200" height="1500" decoding="async"
+    alt="Rows of spare keys hanging on numbered hooks on a pegboard wall, in warm sunlight">
+  </figure>
+  </div>
  </div>
 </section>
-
-<figure class="photo wide-photo">
- <img src="/photos/key-pegboard.webp" width="1200" height="1500" loading="lazy" decoding="async"
-  alt="Rows of spare keys hanging on numbered hooks on a pegboard wall, in warm sunlight">
- <figcaption>Every hook numbered, every key accounted for. Photo by
- <a href="https://www.pexels.com/photo/a-variety-of-keys-hanging-on-hooks-18101862/">halilibrahimxq</a>,
- Pexels License.</figcaption>
-</figure>
 
 <section class="card ask-card"><h2>Ask the house agent</h2>
 <p class="sub">It keeps the house manual and answers for the rooms on your
@@ -1516,11 +1537,9 @@ It answers for the rooms on your spare key, and no others.</div></section>
 <!--/page-->
 <!--page:haggle-->
 <section class="card haggle" id="hagglecard"><h2>Haggle the deposit / cleaning fee</h2>
-<p class="sub">Rosa, the house manager, sets the fee for this house — the
-Last Price fee haggle, built into Keys Back. Haggle her down from $120
-(a good argument lands around $95), then press DEAL:
-the agreed fee locks onto this key board and into the house notebook.
-Her floor is guarded in code; she will not cross it for any argument.</p>
+<p class="sub">Rosa, the house manager, opens at $120. Make a fair case —
+a good argument lands around $95 — then press DEAL and the agreed fee
+locks onto the key board and into the house notebook.</p>
 <div class="price-row"><span class="price" id="haggle-price">$120</span>
 <span class="opened" id="haggle-opened">Rosa opened at $120</span>
 <span class="pill scheduled-p" id="haggle-status">Haggling</span></div>
@@ -1544,25 +1563,28 @@ Sprite at <a href="/last-price/"><b>/last-price</b></a>.</p></div></section>
 
 <!--/page-->
 <!--page:lend-->
-<section class="card lend-card"><h2>Lend a spare key <span class="meta">(owner)</span></h2>
+<section class="card lend-card">
+<div class="lend-top"><div>
+<h2>Who gets it, and until when</h2>
 <p class="sub">Pick the person, pick their rooms, pick the last day.
 The agent takes the key back after that day, by itself.</p>
+<p class="meta" style="line-height:1.9">1. Their invite goes to their email.<br>
+2. The key opens only the rooms you tap below.<br>
+3. After the last day, it stops working — no chasing.</p></div>
 <figure class="photo lend-photo">
- <img src="/photos/handing-over-keys.webp" width="1400" height="934" loading="lazy" decoding="async"
+ <img src="/photos/handing-over-keys.webp" width="1400" height="934" fetchpriority="high" decoding="async"
   alt="One person handing a small bunch of house keys into another person's open hand">
- <figcaption>The handover this form replaces with a date. Photo by
- <a href="https://www.pexels.com/photo/a-person-giving-a-bundle-of-keys-to-another-person-7642000/">Alena Darmel</a>,
- Pexels License.</figcaption>
-</figure>
+</figure></div>
 <form id="lend">
 <div class="grid2">
 <label>Name<input id="l-person" maxlength="60" placeholder="e.g. Ana M." required></label>
 <label>Their email (where their invite goes)<input id="l-email" type="email" placeholder="ana@example.com" required></label>
 </div>
-<div class="grid2">
-<label>Who are they to the house?<select id="l-role"></select></label>
-<label>Note on the hook<input id="l-note" maxlength="200" placeholder="e.g. Weekend away, cat + plants"></label>
+<div>
+<p class="pick-label" style="margin-bottom:9px">Who are they to the house?</p>
+<div class="role-chips" id="l-role" role="group" aria-label="Who are they to the house?"></div>
 </div>
+<label>Note on the hook<input id="l-note" maxlength="200" placeholder="e.g. Weekend away, cat + plants"></label>
 <p class="pick-label">Rooms on this key <span class="meta">— tap a room to add or remove it</span></p>
 <div class="checks" id="l-rooms"></div>
 <p class="meta" style="margin:0">The alarm, the documents drawer and family photos are never
@@ -1571,53 +1593,41 @@ lent, to anyone, so they are not rooms you can tap above.</p>
 <label>Starts<input id="l-start" type="date" required></label>
 <label>Back after (agent takes it back)<input id="l-end" type="date" required></label>
 </div>
+<div class="date-presets" id="date-presets">
+<span class="meta">Back after:</span>
+<button type="button" data-days="0">Tonight</button>
+<button type="button" data-days="1">Tomorrow</button>
+<button type="button" data-days="3">In 3 days</button>
+<button type="button" data-days="7">In a week</button>
+</div>
 <div class="authbox"></div>
 <button class="primary" type="submit">Lend this key</button>
 <p id="msg"></p>
 </form></section>
 
 <!--/page-->
-<!--page:board-->
-<section class="card clock-card"><h2>Fast-forward the house calendar <span class="meta">(demo)</span></h2>
-<p class="sub">Jump past a key's last day and watch the agent take it back itself.</p>
-<div class="clock"><span class="meta" id="clockmeta"></span>
-<button id="plus1" type="button">Tomorrow →</button>
-<button id="plus3" type="button">+3 days →</button></div>
-<p class="meta" style="margin:10px 0 0">Only the owner can do this, and it goes in the house notebook.
-For real, the same check runs on the real date whenever the Sprite wakes up.</p></section>
 
-<!--/page-->
 <!--page:notebook-->
-<section class="card notebook-card"><h2>The house notebook</h2>
-<p class="sub">Every lend and take-back, dated — the proof a key came back.</p>
-<figure class="photo notebook-photo">
- <img src="/photos/key-in-door.webp" width="900" height="1350" loading="lazy" decoding="async"
-  alt="A key left in the lock of a wooden door, with a second key hanging from its ring">
- <figcaption>Back in the door, where it belongs. Photo by
- <a href="https://www.pexels.com/photo/key-in-door-20270229/">Henry Acevedo</a>,
- Pexels License.</figcaption>
-</figure>
+<section class="card notebook-card">
+<div class="notebook-grid">
 <div class="audit" id="audit"><p class="meta">Opening the notebook…</p></div>
+<figure class="photo notebook-photo">
+ <img src="/photos/key-in-door.webp" width="900" height="1350" decoding="async"
+  alt="A key left in the lock of a wooden door, with a second key hanging from its ring">
+</figure>
+</div>
 <div style="margin-top:16px"><div class="authbox"></div>
 <button id="reset" type="button">Reset the demo house (owner only)</button>
 <p class="meta" id="msg-notebook"></p></div></section>
 
 <!--/page-->
-<footer>This is a seeded demo house: invented people, invented codes, no real
-lock is touched. For real, WorkOS keeps who's who: lending a spare key sends
-that person an invite as the cat sitter, cleaner or guest, each room on the
-key is a WorkOS role on their membership, and taking the key back switches
-that membership off and signs them out of the house. WorkOS is reached
-through a Sprites custom API connector (a small hand-written wrapper) —
-there is no native WorkOS connector here, and the README says so plainly.
-The cleaning-fee haggle is the integrated Last Price fee haggle; the
-standalone Last Price game shares this Sprite at <a href="/last-price/">/last-price</a>.
-<br>Photographs (Pexels License, free to use, self-hosted here):
-<a href="https://www.pexels.com/photo/a-row-of-bells-hanging-on-a-wooden-shelf-27101225/">Alex Gonzo</a> (hotel key rack),
-<a href="https://www.pexels.com/photo/a-person-giving-a-bundle-of-keys-to-another-person-7642000/">Alena Darmel</a> (handing over keys),
-<a href="https://www.pexels.com/photo/a-variety-of-keys-hanging-on-hooks-18101862/">halilibrahimxq</a> (key pegboard),
-<a href="https://www.pexels.com/photo/key-in-door-20270229/">Henry Acevedo</a> (key in door).
-<br><a href="/notebook">House notebook</a> · <a href="/api/evidence">Evidence (JSON)</a> · <a href="/last-price/">Last Price! game (shares this Sprite)</a></footer>
+<footer>Seeded demo house: invented people, invented codes, no real lock is
+touched. For real, WorkOS keeps who's who — lending sends that person an
+invite, each room is a role on their membership, and taking the key back
+switches that membership off. WorkOS is reached through a Sprites custom
+API connector; there is no native WorkOS connector here.
+<br><a href="/notebook">House notebook</a> · <a href="/api/evidence">Evidence (JSON)</a> ·
+<a href="/last-price/">Last Price! game (shares this Sprite)</a></footer>
 <div id="toast" role="status" aria-live="polite"></div>
 </main>
 <script>
@@ -1662,6 +1672,9 @@ const AVATAR_TINTS=["#dce9dc","#f3e5c3","#f2dcd0","#d9e6ee","#e5def0","#f6ddc8"]
 const initials=name=>{const w=String(name||"?").trim().split(/ +/).filter(Boolean);
  return (w.map(x=>[...x][0]).join("").slice(0,2)||"?").toUpperCase();};
 const tintFor=name=>AVATAR_TINTS[[...name].reduce((a,c)=>a+c.charCodeAt(0),0)%AVATAR_TINTS.length];
+const shortAction=t=>{t=String(t||"");
+ if(t.startsWith("Local fallback")||t.startsWith("seeded demo key"))return "";
+ return t;};
 const fmtDay=iso=>new Date(iso+"T12:00:00").toLocaleDateString("en-GB",
  {weekday:"short",day:"numeric",month:"short"});
 const daysBetween=(a,b)=>Math.round((new Date(b+"T12:00:00")-new Date(a+"T12:00:00"))/864e5);
@@ -1701,15 +1714,13 @@ async function refreshInner(){
  BOARD=(await api("/api/board")).body;
  const b=$("banner"); if(b){
  if(MODE==="workos"){b.className="banner real";
-  b.innerHTML=`<b>Real house mode.</b> WorkOS sign-in, invites, room roles
-   and take-backs run live through a Sprites custom API connector — no
-   native WorkOS connector here (README says so plainly).`
+  b.innerHTML=`<b>Real house mode.</b> WorkOS invites, room roles and
+   take-backs run live through a Sprites custom API connector.`
    +((ev.workos_known_blockers&&ev.workos_known_blockers.length)
      ?`<br><b>Known blocker:</b> ${esc(ev.workos_known_blockers.join(" "))}`:"");}
  else{b.className="banner";
-  b.innerHTML=`<b>Demo house — invented people, invented codes.</b> No WorkOS
-   connected: a name and the owner's PIN stand in for signing in, and rooms
-   stay on this board only (labelled local fallback).`;}}
+  b.innerHTML=`<b>Demo house — invented people, invented codes.</b>
+   The owner's PIN stands in for WorkOS sign-in here.`;}}
  if(has("housename"))$("housename").textContent=BOARD.house_name;
  if(has("todaymeta"))$("todaymeta").innerHTML=`Today at the house<br><b>${esc(BOARD.today)}</b>`;
  if(has("boardmeta"))$("boardmeta").textContent=`${BOARD.keys_out} out · ${BOARD.keys_back} back`;
@@ -1718,7 +1729,7 @@ async function refreshInner(){
    <span class="t">spare key${BOARD.keys_out===1?"":"s"} out right now</span></div>
   <div class="stat back"><span class="n">${BOARD.keys_back}</span>
    <span class="t">back on their hooks</span></div>
-  <div class="stat day"><span class="n">${esc(BOARD.today.slice(5))}</span>
+  <div class="stat day"><span class="n">${esc(fmtDay(BOARD.today))}</span>
    <span class="t">today at the house${BOARD.clock_offset_days?` (demo +${BOARD.clock_offset_days}d)`:""}</span></div>`;
  renderHaggle(BOARD.last_price);
  const hero=$("hero"), back=BOARD.last_take_back;
@@ -1730,7 +1741,7 @@ async function refreshInner(){
      ?`Your agent took ${esc(k.person)}'s spare key back itself.`
      :`${esc(k.person)}'s spare key is back on its hook.`}</b><br>
    ${esc(k.role_label)} · last day was ${esc(k.ends_on)}.<br>
-   <span class="meta">${esc(k.workos_action||"")}</span><br>
+   ${shortAction(k.workos_action)?`<span class="meta">${esc(shortAction(k.workos_action))}</span><br>`:""}
    ${k.email?`<button class="askas" data-ask="${esc(k.email)}">Ask the agent as ${esc(k.person.split(" ")[0])} — it will say no now</button>`:""}</p>`).join("");
  }else{hero.className="hero";hero.innerHTML="";}}
  if(has("hooks"))$("hooks").innerHTML=BOARD.keys.length?BOARD.keys.map((k,ki)=>{
@@ -1745,11 +1756,10 @@ async function refreshInner(){
    <p class="countdown${c.urgent?" urgent":""}">${esc(c.big)}<span>${esc(c.small)}</span></p>
    <div class="rooms">Rooms on this key<br>
     <span class="room-tags">${k.resource_labels.map(r=>`<span>${esc(r)}</span>`).join("")}</span><br>
-   ${k.note?`<span class="meta">“${esc(k.note)}”</span><br>`:""}
-   <span class="meta">${esc(k.workos_role_assignment||"")}</span></div>
+   ${k.note?`<span class="meta">“${esc(k.note)}”</span>`:""}
+   ${shortAction(k.workos_role_assignment)?`<br><span class="meta">${esc(shortAction(k.workos_role_assignment))}</span>`:""}</div>
    ${k.stamp
-     ?`<div><span class="stamp">${esc(k.stamp)}</span><br>
-       <span class="meta">${esc(k.workos_action||"")}</span></div>`:""}
+     ?`<div><span class="stamp">${esc(k.stamp)}</span>${shortAction(k.workos_action)?`<br><span class="meta">${esc(shortAction(k.workos_action))}</span>`:""}</div>`:""}
    <div class="actions">
    ${k.status_now==="active"||k.status_now==="scheduled"
      ?`<button class="takeback" data-take="${esc(k.id)}">Take this key back now</button>`:""}
@@ -1766,7 +1776,7 @@ async function refreshInner(){
    {method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify(pinPayload())});
   done();
-  say(status===200?`Key back. ${body.key.workos_action}`:
+  say(status===200?`Key back — ${body.key.person}'s spare key is on its hook.`:
    (body.error||"Could not take that key back."));
   refresh();});
  if(has("roomgrid"))$("roomgrid").innerHTML=Object.entries(ROOMS).map(([room,meta])=>{
@@ -1799,13 +1809,26 @@ async function refreshInner(){
    sessionStorage.removeItem("askAs");
  }
  const role=$("l-role");
- if(role&&!role.options.length){
+ if(role&&!role.children.length){
+  role.dataset.value=Object.keys(PRESETS)[0]||"guest";
   role.innerHTML=Object.keys(PRESETS).map(r=>
-   `<option value="${r}">${ROLE_LABEL[r]||r}</option>`).join("");
-  role.onchange=renderRooms; renderRooms();
+   `<button type="button" data-role="${r}" aria-pressed="${r===role.dataset.value}">${ROLE_LABEL[r]||r}</button>`).join("");
+  role.querySelectorAll("button").forEach(btn=>btn.onclick=()=>{
+   role.dataset.value=btn.dataset.role;
+   role.querySelectorAll("button").forEach(b=>
+    b.setAttribute("aria-pressed",String(b===btn)));
+   renderRooms();});
+  renderRooms();
   $("l-start").value=BOARD.today;
   const end=new Date(BOARD.today+"T12:00:00"); end.setDate(end.getDate()+2);
   $("l-end").value=end.toISOString().slice(0,10);
+  document.querySelectorAll("#date-presets button").forEach(btn=>
+   btn.onclick=()=>{
+    const d=new Date(BOARD.today+"T12:00:00");
+    d.setDate(d.getDate()+Number(btn.dataset.days));
+    $("l-end").value=d.toISOString().slice(0,10);
+    document.querySelectorAll("#date-presets button").forEach(b=>
+     b.setAttribute("aria-pressed",String(b===btn)));});
  }
  const sig=MODE+"|"+PIN_FALLBACK+"|"+(ME&&ME.email||"");
  if(sig!==authSig){authSig=sig;
@@ -1832,7 +1855,7 @@ async function refreshInner(){
 }
 function renderRooms(){
  if(!has("l-rooms")||!has("l-role"))return;
- const preset=PRESETS[$("l-role").value]||[];
+ const preset=PRESETS[$("l-role").dataset.value]||[];
  $("l-rooms").innerHTML=Object.entries(ROOMS).map(([room,meta])=>{
   const on=preset.includes(room);
   return `<label class="room-pick ${meta.tint}">
@@ -1862,13 +1885,13 @@ if(has("lend"))$("lend").onsubmit=async e=>{e.preventDefault();
  const submitBtn=e.target.querySelector('[type="submit"]');
  if(submitBtn.disabled)return;const done=busy(submitBtn,"Lending the key…");
  const payload={...pinPayload(),person:$("l-person").value,email:$("l-email").value,
-  role:$("l-role").value,note:$("l-note").value,
+  role:$("l-role").dataset.value,note:$("l-note").value,
   resources:[...document.querySelectorAll("#l-rooms input:checked")].map(i=>i.value),
   starts_on:$("l-start").value,ends_on:$("l-end").value};
  const{status,body}=await api("/api/keys",{method:"POST",
   headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
  say(status===201
-  ?`Spare key lent to ${body.key.person} until ${body.key.ends_on}. ${body.key.workos_action}`
+  ?`Spare key lent to ${body.key.person} until ${body.key.ends_on}.`
   :(body.error||"Could not lend that spare key."));
  if(status===201){$("l-person").value="";$("l-email").value="";$("l-note").value="";}
  done(); refresh();};
@@ -2077,7 +2100,7 @@ def render_page(page: str) -> str:
         f'{" class=\"active\" aria-current=\"page\"" if k == page else ""}>'
         f'{v["nav"]}</a>'
         for k, v in PAGES.items())
-    nav += '<a class="cross" href="/last-price/">Last Price! game</a>'
+    nav += '<a class="cross" href="/last-price/">Last Price!</a>'
     html = re.sub(r"<!--page:(\w+)-->(.*?)<!--/page-->",
                   lambda m: m.group(2) if m.group(1) == page else "",
                   PAGE, flags=re.S)

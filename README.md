@@ -41,10 +41,11 @@ app at `/last-price`, while Keys Back (including this module) stays at
 
 ## Design: the hotel key wall
 
+Sources and what was copied from each: [INSPIRATION.md](INSPIRATION.md).
+
 The interface is the wall itself (copied from Pinterest references of a
 hotel key wall and a single brass key on a hook, with sparse Swiss
-editorial type): a dark walnut panel with plank seams and offset black
-holes fills the page, and every borrower is an oval brass tag engraved
+editorial type): a dark walnut panel with plank seams fills the page, and every borrower is an oval brass tag engraved
 with its number, name, role, countdown and rooms, hanging from a brass
 hook peg and ring in rows — not cards in a grid. Returned tags go dull
 with the red **KEY BACK** stamp. The board opens with sparse type beside
@@ -65,7 +66,7 @@ hero type (Maya's tag hangs over it), keys being handed over on the lend
 page, a numbered key pegboard on the rooms page, and a key left in a
 door lock in the notebook. All four are free to use under the Pexels
 License, self-hosted as WebP under `photos/` (never hotlinked), with
-credits in each caption, the footer, `/api/evidence` and here:
+credits in `photos/CREDITS.md`, `/api/evidence` and here (not in the visible UI):
 
 - `photos/hotel-key-rack.webp` — Alex Gonzo, https://www.pexels.com/photo/a-row-of-bells-hanging-on-a-wooden-shelf-27101225/
 - `photos/handing-over-keys.webp` — Alena Darmel, https://www.pexels.com/photo/a-person-giving-a-bundle-of-keys-to-another-person-7642000/

@@ -390,7 +390,9 @@ class HttpTests(unittest.TestCase):
             status, page = self.call(page_path)
             self.assertEqual(status, 200)
             self.assertIn(f'src="/photos/{photo}"', page)
-            self.assertIn("Pexels License", page)  # caption + footer credit
+            # Credits live in photos/CREDITS.md + evidence, not visible UI.
+            self.assertNotIn("Pexels", page)
+            self.assertNotIn("Photo by", page)
             self.assertNotIn("images.pexels.com", page)  # no hotlinking
         status, evidence = self.call("/api/evidence")
         evidence = json.loads(evidence)
