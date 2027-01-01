@@ -39,37 +39,23 @@ with the standalone Last Price game — the shared launcher proxies that
 app at `/last-price`, while Keys Back (including this module) stays at
 `/` with root-relative paths. See "Last Price fee haggle" below.
 
-## Design reference
+## Design: the spare-key board by the front door
 
-The page layout follows the **Bliss Smart Home App** design on Pinterest:
-https://co.pinterest.com/pin/bliss-smart-home-app-design--4011087179024326/
-Recreated in CSS only — no assets, images or code copied from the pin.
-
-What was copied from it, adapted to spare keys:
-
-- The calm home-dashboard hierarchy: a greeting header with the house
-  name, then soft rounded status cards ("home at a glance": keys out,
-  keys back, today at the house) instead of a form-first page.
-- The **manage-rooms grid of soft rounded room tiles**: two columns of
-  pastel tiles (front door, Wi-Fi, Miso the cat, kitchen, plants,
-  bathroom, heating), each with a line icon and a live status line naming
-  who can open it right now. The same tiles are the room picker in the
-  lend form — tap a tile to put that room on the key or take it off.
-  The alarm, documents drawer and family photos get no tile: they sit in
-  a dashed "Never lent, to anyone" list with a lock and "NO KEY", because
-  no spare key can include them.
-- The **family-members row**: borrowers as a sideways-scrolling row of
-  avatar cards with a status dot (green key out, amber not yet, grey key
-  back), their role to the house and when the key is due back; tapping a
-  person sets "Who's asking?" so you can ask the agent as them. The full
-  key cards sit underneath with rooms, notes and take-back.
-- Device/status-card language throughout: pill key states, room tags on
-  each key, and the house notebook as a dotted activity list. The
-  **KEY BACK** stamp stays the loud moment on an otherwise calm page.
-
-Phone-first, solid pastel tints, no gradients. All functionality, ids,
-APIs, roles, the self-revoke sweep and the honest custom-connector
-wording are unchanged — this was a UI and copy-clarity pass only.
+The UI is the physical thing the product replaces: a walnut pegboard by
+the front door. Each borrower is a brass key tag hanging on a hook —
+name, role, a plain countdown ("Back in 2 days", last day underneath),
+the rooms on that key, and Take-back / Ask-as actions on the tag itself.
+Returned keys stay on the board dimmed with the red **KEY BACK** stamp.
+Rooms are labelled hook plates on the same board; the alarm, documents
+drawer and family photos sit in a dashed "Never lent" strip with NO KEY
+plates, because no spare key can include them. The lend form's room
+picker uses the same hook plates (tap to put a room on the key), Rosa's
+fee haggle is a note pinned by the door, and the house notebook is a
+ruled ledger. Serif display type, brass plaques for nav, warm wall
+cream — deliberately nothing like the Last Price stall sharing the
+Sprite. Phone-first, flat colour, press feedback, skeleton tags while
+the board loads, and a retry banner if it cannot. All functionality,
+ids, APIs, roles and the self-revoke sweep are unchanged by the design.
 
 ## Last Price fee haggle (integrated)
 

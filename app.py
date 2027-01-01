@@ -978,226 +978,284 @@ PAGE = """<!doctype html>
 <meta property="og:url" content="https://keys-back-cav23.sprites.app__PATH__">
 <meta property="og:image" content="https://keys-back-cav23.sprites.app/og.svg">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#2f6b4f">
+<meta name="theme-color" content="#46301e">
 <style>
-:root{--ink:#26332b;--muted:#758078;--bg:#f4f1e9;--card:#fffdf8;--line:#e6dfd0;
---green:#2f6b4f;--green-soft:#dce9dc;--red:#b03a2a;--amber:#8a6414;--amber-soft:#f4e7c8;
---sage:#dce9dc;--butter:#f3e5c3;--blush:#f2dcd0;--sky:#d9e6ee;--lilac:#e5def0;
---peach:#f6ddc8;--mint:#d8ece2}
+:root{--ink:#2e2118;--muted:#7a6a58;--wall:#f1e7d3;--paper:#fffaf0;--line:#e0d2b8;
+--walnut:#5d4028;--walnut-deep:#46301e;--brass:#a87c2a;--brass-bright:#c99b3f;
+--red:#a83226;--green:#3f6b4a;--green-soft:#dde8d8;--amber:#8a6414;--amber-soft:#f4e7c8;
+--serif:Georgia,"Iowan Old Style","Times New Roman",serif;
+--sans:system-ui,-apple-system,"Segoe UI",sans-serif;
+--mono:ui-monospace,"SF Mono",Menlo,monospace}
 *{box-sizing:border-box}
-body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
-background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
-main{max-width:640px;margin:0 auto;padding:18px 16px 34px;display:grid;gap:22px}
-/* --- greeting header, like a home app --- */
+body{margin:0;font-family:var(--sans);background:var(--wall);color:var(--ink);
+-webkit-font-smoothing:antialiased}
+main{max-width:680px;margin:0 auto;padding:16px 16px 40px;display:grid;gap:20px}
+main>*{min-width:0;animation:rise .45s cubic-bezier(.22,1,.36,1) both}
+main>*:nth-child(3){animation-delay:.04s}main>*:nth-child(4){animation-delay:.08s}
+main>*:nth-child(5){animation-delay:.12s}main>*:nth-child(6){animation-delay:.16s}
+@keyframes rise{from{opacity:.25;transform:translateY(10px)}to{opacity:1;transform:none}}
+@view-transition{navigation:auto}
+:focus-visible{outline:3px solid var(--brass-bright);outline-offset:2px;border-radius:6px}
+/* --- door plate header --- */
 .topbar{display:flex;align-items:center;gap:12px}
-.house-mark{width:48px;height:48px;border-radius:16px;background:var(--green);
-display:grid;place-items:center;flex:none}
-.house-mark svg{width:26px;height:26px;stroke:#f4f1e9;fill:none;stroke-width:1.8;
+.house-mark{width:50px;height:50px;border-radius:50%;flex:none;display:grid;place-items:center;
+background:var(--walnut);border:3px solid var(--brass);
+box-shadow:inset 0 0 0 2px var(--walnut-deep),0 2px 6px rgba(70,48,30,.35)}
+.house-mark svg{width:26px;height:26px;stroke:#f3e5c3;fill:none;stroke-width:1.8;
 stroke-linecap:round;stroke-linejoin:round}
-.topbar .where{font-size:13px;color:var(--muted);margin:0}
-.topbar h1{margin:1px 0 0;font-size:17px;letter-spacing:1.6px}
-.topbar .today{margin-left:auto;text-align:right;font-size:12.5px;color:var(--muted);line-height:1.45}
-.greeting h2{font-size:30px;line-height:1.15;margin:2px 0 8px;letter-spacing:-.5px;font-weight:750}
-.greeting p{margin:0;font-size:15.5px;line-height:1.55;color:#4c5a50;max-width:34em}
-.banner{border-radius:20px;padding:13px 16px;font-size:13.5px;line-height:1.55;
-background:var(--butter);color:#5c4a18}
-.banner.real{background:var(--green-soft);color:#234534}
-section>h2,.sec-head h2{font-size:19px;margin:0;letter-spacing:-.2px}
+.topbar .where{font-size:12.5px;color:var(--muted);margin:0;max-width:11em}
+.topbar h1{margin:0;font-family:var(--serif);font-size:21px;letter-spacing:2.5px;font-weight:700}
+.topbar .today{margin-left:auto;text-align:right;font-size:12px;color:var(--muted);
+line-height:1.45;font-family:var(--mono);white-space:nowrap;flex:none}
+.topbar .today b{color:var(--ink)}
+/* --- nav: small brass plaques on the wall --- */
+nav.pages{display:flex;gap:7px;flex-wrap:nowrap;overflow-x:auto;padding:2px 2px 6px;
+scrollbar-width:none;-webkit-overflow-scrolling:touch}
+nav.pages::-webkit-scrollbar{display:none}
+nav.pages a{flex:none;display:inline-flex;align-items:center;min-height:44px;
+text-decoration:none;color:var(--walnut-deep);font-weight:700;font-size:14px;
+padding:9px 15px;border-radius:8px;border:1.5px solid #c8ab72;background:#f7ecd2;
+box-shadow:0 2px 0 #c8ab72;transition:transform .16s ease,box-shadow .16s ease,background .16s ease}
+nav.pages a:hover{transform:translateY(-2px);box-shadow:0 4px 0 #c8ab72}
+nav.pages a:active{transform:translateY(1px) scale(.98);box-shadow:0 1px 0 #c8ab72}
+nav.pages a.active{background:var(--walnut);border-color:var(--walnut-deep);
+color:#f7ecd2;box-shadow:0 2px 0 var(--walnut-deep)}
+nav.pages a.cross{background:transparent;border-style:dashed}
+/* --- the problem, first --- */
+.greeting h2{font-family:var(--serif);font-size:clamp(28px,7vw,38px);line-height:1.14;
+margin:4px 0 10px;letter-spacing:-.3px;font-weight:700;max-width:15em}
+.greeting h2 em{font-style:normal;color:var(--red)}
+.greeting p{margin:0;font-size:16px;line-height:1.55;color:#57452f;max-width:36em}
+.greeting p b{color:var(--ink)}
+.cta-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.cta-row a{display:inline-flex;align-items:center;gap:8px;min-height:52px;
+text-decoration:none;font-weight:800;font-size:16px;border-radius:12px;padding:13px 20px;
+background:var(--brass);color:#fffaf0;border:1.5px solid #8a6414;
+box-shadow:0 3px 0 #8a6414;transition:transform .16s ease,box-shadow .16s ease}
+.cta-row a svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:2;
+stroke-linecap:round;stroke-linejoin:round}
+.cta-row a.alt{background:var(--paper);color:var(--walnut-deep);border-color:#c8ab72;
+box-shadow:0 3px 0 #c8ab72}
+.cta-row a:hover{transform:translateY(-2px)}
+.cta-row a:active{transform:translateY(1px) scale(.98);box-shadow:0 1px 0 #8a6414}
+.page-head h2{font-family:var(--serif);font-size:clamp(26px,6vw,34px);line-height:1.15;
+margin:2px 0 8px}
+.page-head p{margin:0;font-size:15.5px;line-height:1.55;color:#57452f;max-width:36em}
+.banner{border-radius:14px;padding:13px 16px;font-size:13.5px;line-height:1.55;
+background:#f7ecd2;border:1.5px dashed #c8ab72;color:#5c4a18}
+.banner.real{background:var(--green-soft);border:1.5px solid #b9cdb2;color:#2c4a34}
+.banner.error{background:#fbeee8;border:1.5px solid #e3b7ac;color:#7a2a1e}
+.banner button{margin-left:8px;min-height:36px;padding:6px 14px}
+section>h2,.sec-head h2{font-family:var(--serif);font-size:21px;margin:0}
 .sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:12px}
 .sec-head .meta,.meta{font-size:12.5px;color:var(--muted);line-height:1.5}
-.card{background:var(--card);border:1px solid var(--line);border-radius:26px;
-padding:18px;box-shadow:0 2px 10px rgba(60,55,35,.05)}
-.card h2{font-size:19px;margin:0 0 4px}
-.card .sub{margin:0 0 14px;font-size:13.5px;color:var(--muted);line-height:1.5}
+.card{background:var(--paper);border:1.5px solid var(--line);border-radius:18px;
+padding:20px;box-shadow:0 3px 12px rgba(70,48,30,.08)}
+.card h2{font-family:var(--serif);font-size:21px;margin:0 0 4px}
+.card .sub{margin:0 0 14px;font-size:14px;color:#6b5942;line-height:1.55}
 /* --- KEY BACK stamp moment --- */
-.hero{display:none;border-radius:28px;padding:26px 18px 20px;background:#fbeee8;
+.hero{display:none;border-radius:18px;padding:28px 18px 22px;background:#fbeee8;
 border:2px solid #eec9ba;text-align:center}
 .hero.show{display:block}
 .hero .bigstamp{display:inline-block;border:4px solid var(--red);color:var(--red);
-font-weight:900;letter-spacing:3px;padding:5px 18px;border-radius:8px;font-size:32px;
-transform:rotate(-3deg);animation:slam .45s ease-out;background:rgba(255,253,248,.6)}
+font-weight:900;letter-spacing:3px;padding:5px 18px;border-radius:8px;
+font-size:clamp(26px,7vw,34px);transform:rotate(-3deg);
+animation:slam .45s cubic-bezier(.22,1,.36,1);background:rgba(255,250,240,.65)}
 .hero p{margin:14px 0 0;font-size:16px;line-height:1.55}
 .hero+.hero{margin-top:10px}
 @keyframes slam{0%{transform:rotate(-3deg) scale(2.2);opacity:0}
 60%{transform:rotate(-3deg) scale(.94);opacity:1}100%{transform:rotate(-3deg) scale(1)}}
-@media(prefers-reduced-motion:reduce){.hero .bigstamp{animation:none}}
-/* --- home at a glance: device/status cards --- */
-.glance{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.stat{border-radius:22px;padding:14px 14px 12px;min-height:92px;display:flex;
-flex-direction:column;justify-content:space-between}
-.stat .n{font-size:26px;font-weight:800;letter-spacing:-.5px}
-.stat .t{font-size:12.5px;line-height:1.4;color:#4c5a50}
-.stat.out{background:var(--sage)} .stat.back{background:var(--sky)} .stat.day{background:var(--butter)}
-.stat.day .n{font-size:17px;padding-top:5px}
-/* --- family members row --- */
-.members{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 10px;
-scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
-.member{flex:0 0 132px;scroll-snap-align:start;background:var(--card);
-border:1px solid var(--line);border-radius:24px;padding:14px 12px;text-align:left;
-cursor:pointer;font:inherit;color:inherit}
-.member .avatar{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;
-font-weight:800;font-size:16px;color:#33413a;position:relative;margin-bottom:9px}
-.member .dot{position:absolute;right:-1px;bottom:-1px;width:13px;height:13px;border-radius:50%;
-border:2.5px solid var(--card)}
-.dot.active{background:#3d9a5f}.dot.scheduled{background:#d9a62e}
-.dot.expired,.dot.revoked{background:#b9b2a2}
-.member b{display:block;font-size:14.5px;line-height:1.25}
-.member .role{font-size:12px;color:var(--muted);display:block;margin:2px 0 8px}
-.member .state{font-size:11.5px;font-weight:750;line-height:1.4}
-.member .until{font-size:11.5px;color:var(--muted);line-height:1.4;display:block}
-.state.active{color:var(--green)}.state.scheduled{color:var(--amber)}
-.state.expired,.state.revoked{color:var(--muted)}
-/* --- key cards under the member row --- */
-.hooks{display:grid;gap:10px}
-.key{background:var(--card);border:1px solid var(--line);border-radius:24px;
-padding:15px 16px;position:relative}
-.key.expired,.key.revoked{opacity:.78}
+/* --- the pegboard by the front door --- */
+.board-panel{background:var(--walnut);border:3px solid var(--walnut-deep);border-radius:20px;
+padding:20px 16px 18px;box-shadow:inset 0 2px 0 rgba(247,236,210,.25),0 8px 24px rgba(70,48,30,.3);
+background-image:radial-gradient(circle,#3d2817 2.6px,transparent 3.1px);
+background-size:26px 26px;background-position:13px 13px}
+.board-panel .sec-head h2{color:#f7ecd2}
+.board-panel .sec-head .meta{color:#d8c49a;font-family:var(--mono);white-space:nowrap;padding-top:6px}
+.hooks{display:grid;gap:16px}
+@media(min-width:560px){.hooks{grid-template-columns:1fr 1fr}}
+/* a brass key tag hanging on its hook */
+.key{position:relative;background:#fdf6e3;border:1.5px solid #d9c08a;border-radius:14px;
+padding:26px 16px 16px;box-shadow:0 5px 12px rgba(40,26,14,.35);
+transform:rotate(var(--tilt,-.8deg));transform-origin:50% 0;
+transition:transform .25s cubic-bezier(.22,1,.36,1),box-shadow .25s ease}
+.key:nth-child(even){--tilt:.9deg}
+.key:hover{transform:rotate(0deg) translateY(-2px);box-shadow:0 9px 18px rgba(40,26,14,.4)}
+.key::before{content:"";position:absolute;top:9px;left:50%;margin-left:-8px;width:16px;height:16px;
+border-radius:50%;background:var(--walnut);border:3px solid var(--brass-bright);
+box-shadow:inset 0 1px 3px rgba(0,0,0,.6)}
+.key::after{content:"";position:absolute;top:-9px;left:50%;margin-left:-1.5px;width:3px;height:20px;
+background:#c8ab72;border-radius:2px}
+.key.expired,.key.revoked{background:#efe6d2;color:#6b5942}
 .key .top{display:flex;align-items:center;gap:11px}
-.key .avatar{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;
-font-weight:800;font-size:14px;color:#33413a;flex:none}
-.key b{font-size:16px}
+.key .avatar{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;
+font-weight:800;font-size:14px;color:#4a3220;flex:none;border:2px solid #d9c08a}
+.key b{font-size:17px;font-family:var(--serif)}
 .key .who{flex:1;min-width:0}
 .key .who .meta{display:block}
-.pill{font-size:11px;font-weight:800;letter-spacing:.4px;padding:4px 10px;
+.pill{font-size:10.5px;font-weight:900;letter-spacing:.6px;padding:5px 10px;
 border-radius:99px;white-space:nowrap}
-.active-p{background:var(--green-soft);color:var(--green)}
+.active-p{background:var(--green);color:#f2f7ee}
 .scheduled-p{background:var(--amber-soft);color:var(--amber)}
-.expired-p,.revoked-p{background:#ece7da;color:var(--muted)}
+.expired-p,.revoked-p{background:#ddd2ba;color:#6b5942}
+.countdown{font-family:var(--serif);font-size:20px;font-weight:700;margin:12px 0 2px;
+color:var(--walnut-deep)}
+.countdown span{display:block;font-family:var(--mono);font-size:12px;font-weight:400;
+color:var(--muted);margin-top:2px}
+.countdown.urgent{color:var(--red)}
 .rooms{font-size:13.5px;margin-top:10px;line-height:1.6}
-.room-tags{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 2px}
-.room-tags span{background:var(--bg);border-radius:99px;padding:3px 10px;font-size:12.5px}
-.stamp{display:inline-block;border:2px solid var(--red);color:var(--red);font-weight:900;
-letter-spacing:1.5px;padding:2px 9px;border-radius:5px;transform:rotate(-3deg);font-size:13px}
-/* --- manage rooms grid --- */
-.room-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.room-tile{border-radius:24px;padding:15px;min-height:118px;display:flex;
-flex-direction:column;justify-content:space-between;gap:10px}
-.room-tile .ricon{width:42px;height:42px;border-radius:14px;background:rgba(255,253,248,.75);
-display:grid;place-items:center}
-.room-tile svg{width:23px;height:23px;stroke:#3a4a3f;fill:none;stroke-width:1.7;
+.room-tags{display:flex;flex-wrap:wrap;gap:6px;margin:5px 0 4px}
+.room-tags span{background:#f1e7d3;border:1px solid #e0d2b8;border-radius:99px;
+padding:4px 11px;font-size:12.5px;font-weight:600}
+.key .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}
+.stamp{display:inline-block;border:2.5px solid var(--red);color:var(--red);font-weight:900;
+letter-spacing:1.5px;padding:3px 10px;border-radius:5px;transform:rotate(-3deg);font-size:13px;
+animation:stampin .4s cubic-bezier(.22,1,.36,1)}
+@keyframes stampin{0%{transform:rotate(-3deg) scale(1.9);opacity:0}
+100%{transform:rotate(-3deg) scale(1);opacity:1}}
+.board-empty{color:#f7ecd2;text-align:center;padding:26px 16px;font-size:15px;line-height:1.6}
+.board-empty a{color:#f3e5c3;font-weight:800}
+.skeleton{border-radius:14px;padding:26px 16px;background:rgba(253,246,227,.25);
+color:#f7ecd2;text-align:center;font-size:14px;animation:pulse 1.2s ease-in-out infinite alternate}
+@keyframes pulse{from{opacity:.55}to{opacity:1}}
+/* --- glance strip: three brass counters --- */
+.glance{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.stat{background:var(--paper);border:1.5px solid var(--line);border-bottom:4px solid var(--brass);
+border-radius:14px;padding:13px 14px 11px;min-height:84px;display:flex;
+flex-direction:column;justify-content:space-between}
+.stat .n{font-family:var(--serif);font-size:28px;font-weight:700;line-height:1}
+.stat .t{font-size:12.5px;line-height:1.4;color:#6b5942;margin-top:6px}
+.stat.day .n{font-size:18px;padding-top:6px;font-family:var(--mono)}
+/* --- rooms as labelled hooks --- */
+.room-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+
+.room-tile{position:relative;background:#fdf6e3;border:1.5px solid #d9c08a;border-radius:14px;
+padding:24px 13px 13px;min-height:118px;display:flex;flex-direction:column;
+justify-content:space-between;gap:10px;box-shadow:0 5px 12px rgba(40,26,14,.35)}
+.room-tile::before{content:"";position:absolute;top:8px;left:50%;margin-left:-6px;width:12px;
+height:12px;border-radius:50%;background:var(--walnut);border:2.5px solid var(--brass-bright)}
+.room-tile .ricon{width:42px;height:42px;border-radius:50%;background:#f1e7d3;
+border:1.5px solid #e0d2b8;display:grid;place-items:center}
+.room-tile svg{width:23px;height:23px;stroke:#5d4028;fill:none;stroke-width:1.7;
 stroke-linecap:round;stroke-linejoin:round}
-.room-tile b{font-size:15.5px;display:block;line-height:1.25}
-.room-tile .rstate{font-size:12.5px;color:#55645a;line-height:1.45;display:block;margin-top:2px}
-.room-tile .rstate b{display:inline;font-size:12.5px;color:var(--green)}
-.t-sage{background:var(--sage)}.t-butter{background:var(--butter)}.t-blush{background:var(--blush)}
-.t-sky{background:var(--sky)}.t-lilac{background:var(--lilac)}.t-peach{background:var(--peach)}
-.t-mint{background:var(--mint)}
-.locked{margin-top:10px;border:1.5px dashed #cfc6ae;border-radius:24px;padding:14px 16px;
-background:transparent}
-.locked h3{margin:0 0 8px;font-size:14px}
-.locked ul{list-style:none;margin:0;padding:0;display:grid;gap:7px}
-.locked li{display:flex;align-items:center;gap:9px;font-size:13.5px;color:var(--muted)}
-.locked svg{width:16px;height:16px;stroke:var(--muted);fill:none;stroke-width:1.8;
+.room-tile b{font-size:16px;display:block;line-height:1.25;font-family:var(--serif)}
+.room-tile .rstate{font-size:12.5px;color:#6b5942;line-height:1.45;display:block;margin-top:3px}
+.room-tile .rstate b{display:inline;font-size:12.5px;color:var(--green);font-family:var(--sans)}
+.locked{margin-top:16px;border:2px dashed #c8ab72;border-radius:14px;padding:16px;
+background:rgba(253,246,227,.08)}
+.locked h3{margin:0 0 10px;font-size:15px;color:#f7ecd2;font-family:var(--serif)}
+.locked ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.locked li{display:flex;align-items:center;gap:9px;font-size:13.5px;color:#e8d9b8}
+.locked svg{width:16px;height:16px;stroke:#d8c49a;fill:none;stroke-width:1.8;
 stroke-linecap:round;flex:none}
-.locked li span{margin-left:auto;font-size:11.5px;font-weight:750;letter-spacing:.3px}
-/* --- forms --- */
-button{font:inherit;border-radius:99px;border:1px solid var(--line);background:#fff;
-padding:11px 16px;cursor:pointer;color:var(--ink)}
-button:active{transform:scale(.985)}
-button.primary{background:var(--green);border-color:var(--green);color:#f7f5ee;
-font-weight:750;padding:13px 18px}
-button.takeback{padding:7px 13px;font-size:13px;color:var(--red);border-color:#e3b7ac;
-background:#fdf3ef;font-weight:650}
-select,input,textarea{font:inherit;padding:12px 14px;border:1px solid var(--line);
-border-radius:16px;background:#fff;width:100%;color:var(--ink)}
-label{font-size:13px;font-weight:650;display:grid;gap:5px}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-form{display:grid;gap:13px}
-.pick-label{font-size:13px;font-weight:650;margin:0}
-/* selectable room tiles in the lend form */
-.checks{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.checks label.room-pick{position:relative;border-radius:24px;padding:15px;min-height:112px;
-display:flex;flex-direction:column;justify-content:space-between;gap:10px;cursor:pointer;
-border:2px solid transparent;font-weight:400}
-.checks label.room-pick:has(input:checked){border-color:var(--green)}
-.checks label.room-pick:not(:has(input:checked)){opacity:.62}
-.checks label.room-pick input{position:absolute;opacity:0;width:1px;height:1px}
-.checks .tick{position:absolute;top:12px;right:12px;width:24px;height:24px;border-radius:50%;
-border:2px solid rgba(58,74,63,.35);display:grid;place-items:center;background:transparent}
-.checks .tick svg{width:13px;height:13px;stroke:#f7f5ee;fill:none;stroke-width:3;
-stroke-linecap:round;stroke-linejoin:round;opacity:0}
-.checks label.room-pick:has(input:checked) .tick{background:var(--green);border-color:var(--green)}
-.checks label.room-pick:has(input:checked) .tick svg{opacity:1}
-.checks .onoff{font-size:12px;font-weight:750;color:#55645a}
-.askrow{display:grid;grid-template-columns:1fr auto;gap:8px}
-#answer{font-size:15px;line-height:1.6;background:var(--bg);border-radius:18px;
-padding:14px 16px;min-height:52px}
-#answer.refused{background:#fbeee8}
-.clock{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center}
-#msg{font-size:14px;line-height:1.5;min-height:20px;margin:0}
-a.btn{display:inline-block;background:var(--green);color:#f7f5ee;padding:12px 18px;
-border-radius:99px;text-decoration:none;font-weight:700}
-/* --- house notebook as activity list --- */
-.audit{position:relative}
-.audit div{position:relative;padding:0 0 16px 26px;font-size:13.5px;line-height:1.55}
-.audit div::before{content:"";position:absolute;left:5px;top:6px;width:9px;height:9px;
-border-radius:50%;background:var(--green)}
-.audit div::after{content:"";position:absolute;left:9px;top:20px;bottom:0;width:1.5px;
-background:var(--line)}
-.audit div:last-child{padding-bottom:2px}
-.audit div:last-child::after{display:none}
-/* --- Last Price fee haggle card --- */
-.haggle{background:var(--butter);border-color:#e3d3a4}
-.haggle .price-row{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:4px 0 10px}
-.haggle .price{font-size:34px;font-weight:850;letter-spacing:-.5px}
-.haggle .opened{font-size:13px;color:#6b5a26}
-.haggle .agreed{display:none;background:var(--green);color:#f7f5ee;border-radius:18px;
-padding:13px 16px;font-size:15.5px;line-height:1.5;margin-bottom:12px}
-.haggle .agreed.show{display:block}
-#haggle-reply{font-size:15px;line-height:1.6;background:var(--card);border-radius:18px;
-padding:14px 16px;min-height:52px}
-.haggle .row{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:10px}
-.haggle .btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.haggle .dealbtn{background:var(--red);border-color:var(--red);color:#fff7f2;
-font-weight:850;letter-spacing:.6px;padding:13px 20px}
-.haggle .dealbtn:disabled{opacity:.45}
-.haggle .micbtn{font-weight:700}
-.haggle .micbtn.recording{background:var(--red);color:#fff;border-color:var(--red)}
-.haggle .fallback-tag{display:inline-block;background:#fff3d6;border:1px dashed #c9a94e;
-color:#6b5a26;font-size:11.5px;font-weight:750;padding:3px 9px;border-radius:99px}
-.agreed-strip{display:none;margin-top:10px;background:var(--green-soft);color:#234534;
-border-radius:18px;padding:11px 15px;font-size:14px;line-height:1.5}
-.agreed-strip.show{display:block}
-footer{font-size:13px;color:var(--muted);line-height:1.6}
-footer button{padding:9px 14px;font-size:13px;margin-top:10px}
-/* --- multi-page nav + motion (smooth, never showy) --- */
-@view-transition{navigation:auto}
-nav.pages{display:flex;gap:6px;flex-wrap:wrap;padding:4px 2px 8px}
-main>*{min-width:0}
-.glance{grid-template-columns:repeat(3,minmax(0,1fr))}
-.members{max-width:100%}
-nav.pages::-webkit-scrollbar{display:none}
-nav.pages a{flex:none;text-decoration:none;color:var(--ink);font-weight:700;font-size:14px;padding:9px 15px;border-radius:99px;border:1px solid var(--line);background:var(--card);transition:transform .18s ease,background .18s ease,color .18s ease,box-shadow .18s ease}
-nav.pages a:hover{transform:translateY(-2px);box-shadow:0 4px 12px rgba(60,55,35,.12)}
-nav.pages a:active{transform:scale(.96)}
-nav.pages a.active{background:var(--green);border-color:var(--green);color:#f7f5ee}
-nav.pages a.cross{background:var(--butter);border-color:#e3d3a4}
-main>*{animation:rise .45s ease both}
-main>*:nth-child(3){animation-delay:.04s}main>*:nth-child(4){animation-delay:.08s}
-main>*:nth-child(5){animation-delay:.12s}main>*:nth-child(6){animation-delay:.16s}
-@keyframes rise{from{opacity:.3;transform:translateY(10px)}to{opacity:1;transform:none}}
-.card,.key,.member{transition:transform .18s ease,box-shadow .18s ease}
-.card:hover,.key:hover,.member:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(60,55,35,.1)}
-button{transition:transform .15s ease,opacity .15s ease}
+.locked li .meta{color:#c9b183}
+.locked li span:last-child{margin-left:auto;font-size:11px;font-weight:900;letter-spacing:.8px;
+color:#f3e5c3;border:1.5px solid #c8ab72;padding:3px 8px;border-radius:5px;transform:rotate(-2deg)}
+.locked .meta{color:#c9b183}
+/* --- forms: paper on the hall table --- */
+button{font:inherit;min-height:48px;border-radius:12px;border:1.5px solid #c8ab72;
+background:var(--paper);padding:11px 18px;cursor:pointer;color:var(--ink);font-weight:650;
+box-shadow:0 2px 0 #c8ab72;transition:transform .15s ease,box-shadow .15s ease,opacity .15s ease}
 button:hover:not(:disabled){transform:translateY(-1px)}
-button:disabled{opacity:.55;cursor:wait}
-.page-head h2{font-size:28px;line-height:1.15;margin:2px 0 8px;letter-spacing:-.5px}
-.page-head p{margin:0;font-size:15.5px;line-height:1.55;color:#4c5a50;max-width:34em}
-#toast{position:fixed;left:50%;bottom:18px;transform:translate(-50%,160%);visibility:hidden;max-width:min(92vw,520px);background:var(--ink);color:#f7f5ee;border-radius:16px;padding:13px 17px;font-size:14.5px;line-height:1.5;box-shadow:0 10px 30px rgba(0,0,0,.25);opacity:0;transition:transform .3s ease,opacity .3s ease;z-index:50;pointer-events:none}
+button:active:not(:disabled){transform:translateY(1px) scale(.98);box-shadow:0 1px 0 #c8ab72}
+button:disabled{opacity:.6;cursor:wait}
+button.primary{background:var(--walnut);border-color:var(--walnut-deep);color:#f7ecd2;
+font-weight:800;padding:13px 20px;box-shadow:0 3px 0 var(--walnut-deep)}
+button.takeback{min-height:46px;padding:9px 15px;font-size:13.5px;color:var(--red);
+border-color:#e3b7ac;background:#fdf3ef;font-weight:800;box-shadow:0 2px 0 #e3b7ac}
+button.askas{min-height:46px;padding:9px 15px;font-size:13.5px}
+button .spin{display:inline-block;width:14px;height:14px;margin-right:8px;vertical-align:-2px;
+border:2.5px solid currentColor;border-top-color:transparent;border-radius:50%;
+animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+select,input,textarea{font:inherit;min-height:50px;padding:12px 14px;
+border:1.5px solid var(--line);border-radius:12px;background:#fff;width:100%;color:var(--ink)}
+label{font-size:13.5px;font-weight:700;display:grid;gap:6px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+form{display:grid;gap:15px}
+.pick-label{font-size:13.5px;font-weight:700;margin:0}
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:420px){.checks{grid-template-columns:1fr}}
+.checks label.room-pick{position:relative;background:#fdf6e3;border:2px solid #e0d2b8;
+border-radius:14px;padding:24px 15px 14px;min-height:118px;display:flex;
+flex-direction:column;justify-content:space-between;gap:10px;cursor:pointer;font-weight:400;
+transition:transform .16s ease,border-color .16s ease,opacity .16s ease}
+.checks label.room-pick::before{content:"";position:absolute;top:8px;left:50%;margin-left:-6px;
+width:12px;height:12px;border-radius:50%;background:var(--wall);border:2.5px solid #c8ab72}
+.checks label.room-pick:has(input:checked){border-color:var(--brass);
+box-shadow:0 4px 10px rgba(70,48,30,.18)}
+.checks label.room-pick:not(:has(input:checked)){opacity:.6}
+.checks label.room-pick:active{transform:scale(.98)}
+.checks label.room-pick input{position:absolute;opacity:0;width:1px;height:1px;min-height:0}
+.checks .tick{position:absolute;top:12px;right:12px;width:26px;height:26px;border-radius:50%;
+border:2px solid rgba(93,64,40,.35);display:grid;place-items:center;background:transparent}
+.checks .tick svg{width:13px;height:13px;stroke:#fffaf0;fill:none;stroke-width:3;
+stroke-linecap:round;stroke-linejoin:round;opacity:0}
+.checks label.room-pick:has(input:checked) .tick{background:var(--brass);border-color:var(--brass)}
+.checks label.room-pick:has(input:checked) .tick svg{opacity:1}
+.checks .onoff{font-size:12px;font-weight:800;color:#6b5942}
+.askrow{display:grid;grid-template-columns:1fr auto;gap:9px}
+#answer{font-size:15.5px;line-height:1.6;background:#f7ecd2;border:1.5px solid var(--line);
+border-radius:14px;padding:15px 17px;min-height:56px}
+#answer.refused{background:#fbeee8;border-color:#e3b7ac}
+.clock{display:grid;grid-template-columns:1fr auto auto;gap:9px;align-items:center}
+#msg{font-size:14px;line-height:1.5;min-height:20px;margin:0}
+a.btn{display:inline-flex;align-items:center;min-height:50px;background:var(--walnut);
+color:#f7ecd2;padding:12px 19px;border-radius:12px;text-decoration:none;font-weight:800}
+/* --- house notebook: ruled ledger --- */
+.audit div{position:relative;padding:11px 0 11px 26px;font-size:14px;line-height:1.55;
+border-bottom:1px solid #eadfc6}
+.audit div::before{content:"";position:absolute;left:5px;top:17px;width:9px;height:9px;
+border-radius:50%;background:var(--brass)}
+.audit div:last-child{border-bottom:0}
+/* --- Rosa's fee note, pinned by the door --- */
+.haggle{position:relative;background:#fdf6e3;border-color:#d9c08a;transform:rotate(-.4deg)}
+.haggle::before{content:"";position:absolute;top:-9px;left:50%;margin-left:-9px;width:18px;
+height:18px;border-radius:50%;background:var(--red);border:2.5px solid #7a2a1e;
+box-shadow:0 3px 5px rgba(40,26,14,.4)}
+.haggle .price-row{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:6px 0 10px}
+.haggle .price{font-family:var(--serif);font-size:46px;font-weight:700;letter-spacing:-.5px;
+display:inline-block;color:var(--walnut-deep)}
+.haggle .opened{font-size:13.5px;color:#6b5942;font-family:var(--mono)}
+.haggle .agreed{display:none;background:var(--green);color:#f2f7ee;border-radius:14px;
+padding:14px 17px;font-size:15.5px;line-height:1.5;margin-bottom:12px}
+.haggle .agreed.show{display:block}
+.haggle .agreed a{color:#f3e5c3}
+#haggle-reply{font-family:var(--serif);font-size:17px;line-height:1.6;background:var(--paper);
+border:1.5px solid var(--line);border-radius:14px;padding:15px 17px;min-height:56px}
+.haggle .row{display:grid;grid-template-columns:1fr auto;gap:9px;margin-top:10px}
+.haggle .btnrow{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
+.haggle .dealbtn{background:var(--red);border:2.5px solid #7a2a1e;color:#fff7f2;
+font-weight:900;letter-spacing:1px;padding:13px 22px;box-shadow:0 3px 0 #7a2a1e}
+.haggle .dealbtn:disabled{opacity:.5}
+.haggle .micbtn{font-weight:800}
+.haggle .micbtn.recording{background:var(--red);color:#fff;border-color:#7a2a1e;
+animation:pulse .7s ease-in-out infinite alternate}
+.haggle .fallback-tag{display:inline-block;background:#fff3d6;border:1.5px dashed #c9a94e;
+color:#6b5a26;font-size:11.5px;font-weight:800;padding:4px 10px;border-radius:99px}
+.agreed-strip{display:none;margin-top:10px;background:var(--green-soft);color:#2c4a34;
+border:1.5px solid #b9cdb2;border-radius:14px;padding:12px 16px;font-size:14.5px;line-height:1.5}
+.agreed-strip.show{display:block}
+.patiencebar{height:12px;border-radius:99px;background:#e9dcb8;overflow:hidden;margin-top:10px}
+.patiencebar>div{height:100%;background:var(--green);border-radius:99px;
+transition:width .6s cubic-bezier(.22,1,.36,1)}
+.haggle .price.pop{animation:pricepop .45s cubic-bezier(.22,1,.36,1)}
+@keyframes pricepop{35%{transform:scale(1.13) rotate(-1.5deg);color:var(--red)}}
+footer{font-size:13px;color:var(--muted);line-height:1.65}
+footer a{color:var(--walnut)}
+footer button{padding:9px 14px;font-size:13px;margin-top:10px;min-height:44px}
+#toast{position:fixed;left:50%;bottom:18px;transform:translate(-50%,160%);visibility:hidden;
+max-width:min(92vw,520px);background:var(--walnut-deep);color:#f7ecd2;border:1.5px solid var(--brass);
+border-radius:14px;padding:14px 18px;font-size:14.5px;line-height:1.5;
+box-shadow:0 10px 30px rgba(40,26,14,.35);opacity:0;
+transition:transform .3s cubic-bezier(.22,1,.36,1),opacity .3s ease;z-index:50;pointer-events:none}
 #toast.show{transform:translate(-50%,0);opacity:1;visibility:visible}
-.patiencebar{height:12px;border-radius:99px;background:#e9dcb8;overflow:hidden;margin-top:8px}
-.patiencebar>div{height:100%;background:var(--green);border-radius:99px;transition:width .6s ease}
-.haggle .price{display:inline-block}
-.haggle .price.pop{animation:pricepop .45s ease}
-@keyframes pricepop{35%{transform:scale(1.12) rotate(-1.5deg);color:var(--red)}}
-.cta-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
-.cta-row a{display:inline-block;text-decoration:none;font-weight:750;border-radius:99px;padding:12px 18px;background:var(--green);color:#f7f5ee;transition:transform .15s ease}
-.cta-row a.alt{background:#fff;color:var(--ink);border:1px solid var(--line)}
-.cta-row a:hover{transform:translateY(-2px)}
-@media(prefers-reduced-motion:reduce){main>*,.hero .bigstamp,.haggle .price.pop{animation:none}*{transition:none!important}}
 @media(max-width:520px){.grid2{grid-template-columns:1fr}
 .clock{grid-template-columns:1fr 1fr}.clock .meta{grid-column:1/-1}
-.greeting h2{font-size:27px}}
+.askrow,.haggle .row{grid-template-columns:1fr}
+.askrow button,.haggle .row button{width:100%}}
+@media(prefers-reduced-motion:reduce){main>*,.hero .bigstamp,.haggle .price.pop,
+.stamp,.skeleton,.haggle .micbtn.recording{animation:none}*{transition:none!important}}
 </style></head><body>
 <main>
 <div class="topbar">
@@ -1212,40 +1270,44 @@ button:disabled{opacity:.55;cursor:wait}
 <div class="page-head" id="pagehead">__PAGEHEAD__</div>
 <!--page:board-->
 <div class="greeting">
- <h2>Lend a spare key.<br>Your agent takes it back.</h2>
- <p>For the cat sitter, the cleaner, a guest — only the rooms they need,
- only until Sunday. On Monday the spare key comes back by itself.</p>
+ <h2>The spare key you lent for the weekend <em>still works months later.</em></h2>
+ <p>Keys Back lends it with an end date, for only the rooms they need —
+ <b>and takes it back itself</b> when the time is up. Watch Maya's tag:
+ her key comes back on its own.</p>
+ <div class="cta-row">
+  <a href="/lend"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4.5"/><path d="M11.5 11.5 20 3"/><path d="M16 7l3 3M13.5 9.5l2.5 2.5"/></svg>Lend a spare key</a>
+  <a class="alt" href="#board">Who's holding one</a>
+ </div>
 </div>
-<!--/page-->
-<div class="banner" id="banner">Checking the house…</div>
-<!--page:board-->
 <section class="hero" id="hero" aria-live="polite"></section>
+
+<section class="board-panel" id="board" aria-label="People with spare keys">
+ <div class="sec-head"><h2>People with a spare key</h2>
+ <span class="meta" id="boardmeta">checking the hooks…</span></div>
+ <div class="hooks" id="hooks"><div class="skeleton">Hanging the keys on their hooks…</div></div>
+</section>
 
 <section aria-label="Home at a glance">
  <div class="glance" id="glance"></div>
  <div class="agreed-strip" id="agreedstrip" aria-live="polite"></div>
 </section>
-
-<section aria-label="People with spare keys">
- <div class="sec-head"><h2>People with a spare key</h2>
- <span class="meta" id="boardmeta"></span></div>
- <div class="members" id="members"></div>
- <div class="hooks" id="hooks"></div>
-</section>
+<!--/page-->
+<div class="banner" id="banner">Checking the house…</div>
+<!--page:board-->
 
 <section class="card" id="pincard-board"><h2>Owner actions</h2>
 <p class="sub">Taking a key back early (and fast-forwarding the calendar) is owner-only. In this demo house the owner's PIN stands in for signing in; it is remembered on this tab as you move between pages.</p>
 <div class="authbox"></div><p class="meta" id="msg-board"></p></section>
 <!--/page-->
 <!--page:rooms-->
-<section aria-label="Rooms in this house">
+<section class="board-panel" aria-label="Rooms in this house">
  <div class="sec-head"><h2>Rooms in this house</h2>
  <span class="meta">who can open what, right now</span></div>
- <div class="room-grid" id="roomgrid"></div>
+ <div class="room-grid" id="roomgrid"><div class="skeleton">Labelling the hooks…</div></div>
  <div class="locked">
   <h3>Never lent, to anyone</h3>
   <ul id="lockedlist"></ul>
-  <p class="meta" style="margin:9px 0 0">These have no spare key at all — that is
+  <p class="meta" style="margin:10px 0 0">These have no spare key at all — that is
   in the code, not just this page. No lend can include them.</p>
  </div>
 </section>
@@ -1331,7 +1393,7 @@ For real, the same check runs on the real date whenever the Sprite wakes up.</p>
 <!--page:notebook-->
 <section class="card"><h2>The house notebook</h2>
 <p class="sub">Every lend and take-back, dated — the proof a key came back.</p>
-<div class="audit" id="audit"></div>
+<div class="audit" id="audit"><p class="meta">Opening the notebook…</p></div>
 <div style="margin-top:16px"><div class="authbox"></div>
 <button id="reset" type="button">Reset the demo house (owner only)</button>
 <p class="meta" id="msg-notebook"></p></div></section>
@@ -1391,33 +1453,54 @@ const AVATAR_TINTS=["#dce9dc","#f3e5c3","#f2dcd0","#d9e6ee","#e5def0","#f6ddc8"]
 const initials=name=>{const w=String(name||"?").trim().split(/ +/).filter(Boolean);
  return (w.map(x=>[...x][0]).join("").slice(0,2)||"?").toUpperCase();};
 const tintFor=name=>AVATAR_TINTS[[...name].reduce((a,c)=>a+c.charCodeAt(0),0)%AVATAR_TINTS.length];
-const until=k=>k.status_now==="active"?`back after ${k.ends_on}`
- :k.status_now==="scheduled"?`starts ${k.starts_on}`
- :`was due back ${k.ends_on}`;
+const fmtDay=iso=>new Date(iso+"T12:00:00").toLocaleDateString("en-GB",
+ {weekday:"short",day:"numeric",month:"short"});
+const daysBetween=(a,b)=>Math.round((new Date(b+"T12:00:00")-new Date(a+"T12:00:00"))/864e5);
+function countdown(k){
+ const left=daysBetween(BOARD.today,k.ends_on), starts=daysBetween(BOARD.today,k.starts_on);
+ if(k.status_now==="active")return{urgent:left<=1,
+  big:left<=0?"Back after today":left===1?"Back tomorrow":`Back in ${left} days`,
+  small:`last day ${fmtDay(k.ends_on)} · out since ${fmtDay(k.starts_on)}`};
+ if(k.status_now==="scheduled")return{urgent:false,
+  big:starts<=1?"Starts tomorrow":`Starts in ${starts} days`,
+  small:`${fmtDay(k.starts_on)} to ${fmtDay(k.ends_on)} · not out yet`};
+ return{urgent:false,big:"Back on its hook",
+  small:`was due back ${fmtDay(k.ends_on)}`};
+}
+function busy(btn,text){if(!btn)return()=>{};
+ const old=btn.innerHTML;btn.disabled=true;btn.setAttribute("aria-busy","true");
+ btn.innerHTML=`<span class="spin" aria-hidden="true"></span>${text}`;
+ return()=>{btn.disabled=false;btn.removeAttribute("aria-busy");btn.innerHTML=old;};}
+function showLoadError(){
+ const b=$("banner");if(!b)return;
+ b.className="banner error";
+ b.innerHTML=`<b>The board didn't load.</b> The house agent may be waking up — `+
+  `nothing has moved. <button type="button" id="retry-load">Try again</button>`;
+ const r=$("retry-load");if(r)r.onclick=()=>{b.className="banner";
+  b.textContent="Checking the house…";refresh();};
+}
 async function api(path,opts){const r=await fetch(path,opts);
  return{status:r.status,body:await r.json().catch(()=>({}))};}
 function pinPayload(){if(MODE!=="demo"&&!PIN_FALLBACK)return{};
  const el=document.querySelector(".pin-input");
  return{pin:(el&&el.value)||sessionStorage.pin||""};}
 let lastBoardSig="";
-async function refresh(){
+function refresh(){return refreshInner().catch(showLoadError);}
+async function refreshInner(){
  const ev=(await api("/api/evidence")).body; MODE=ev.mode; PIN_FALLBACK=!!ev.demo_pin_fallback; PRESETS=ev.role_presets||{};
  ME=(await api("/api/me")).body;
  BOARD=(await api("/api/board")).body;
  const b=$("banner"); if(b){
  if(MODE==="workos"){b.className="banner real";
-  b.innerHTML=`<b>Real house mode.</b> Sign in with WorkOS and the agent
-   answers for the rooms on the spare key matched to your email. WorkOS is
-   reached through a Sprites custom API connector — there is no native
-   WorkOS connector here (README says so plainly).`
+  b.innerHTML=`<b>Real house mode.</b> WorkOS sign-in, invites, room roles
+   and take-backs run live through a Sprites custom API connector — no
+   native WorkOS connector here (README says so plainly).`
    +((ev.workos_known_blockers&&ev.workos_known_blockers.length)
      ?`<br><b>Known blocker:</b> ${esc(ev.workos_known_blockers.join(" "))}`:"");}
  else{b.className="banner";
   b.innerHTML=`<b>Demo house — invented people, invented codes.</b> No WorkOS
-   is connected, so picking a name and typing the owner's PIN stand in for
-   signing in, and every room list is kept on this board only (labelled
-   local fallback). Connect WorkOS (README) and invites, room roles and
-   take-backs happen there for real.`;}}
+   connected: a name and the owner's PIN stand in for signing in, and rooms
+   stay on this board only (labelled local fallback).`;}}
  if(has("housename"))$("housename").textContent=BOARD.house_name;
  if(has("todaymeta"))$("todaymeta").innerHTML=`Today at the house<br><b>${esc(BOARD.today)}</b>`;
  if(has("boardmeta"))$("boardmeta").textContent=`${BOARD.keys_out} out · ${BOARD.keys_back} back`;
@@ -1441,39 +1524,38 @@ async function refresh(){
    <span class="meta">${esc(k.workos_action||"")}</span><br>
    Ask as ${esc(k.person)} below — the agent will say no now.</p>`).join("");
  }else{hero.className="hero";hero.innerHTML="";}}
- if(has("members"))$("members").innerHTML=BOARD.keys.map(k=>`
-  <button type="button" class="member" data-ask="${esc(k.email)}"
-   title="Ask the agent as ${esc(k.person)}">
-   <span class="avatar" style="background:${tintFor(k.person)}">${esc(initials(k.person))}
-    <span class="dot ${k.status_now}"></span></span>
-   <b>${esc(k.person)}</b><span class="role">${esc(k.role_label)}</span>
-   <span class="state ${k.status_now}">${STATUS[k.status_now]}</span>
-   <span class="until">${esc(until(k))}</span>
-  </button>`).join("");
- document.querySelectorAll("[data-ask]").forEach(btn=>btn.onclick=()=>{
-  sessionStorage.askAs=btn.dataset.ask;location.href="/rooms";});
- if(has("hooks"))$("hooks").innerHTML=BOARD.keys.map(k=>`
-  <div class="key ${k.status_now}"><div class="top">
-   <span class="avatar" style="background:${tintFor(k.person)}">${esc(initials(k.person))}</span>
-   <span class="who"><b>${esc(k.person)}</b>
-    <span class="meta">${esc(k.role_label)} · out ${esc(k.starts_on)} · back after ${esc(k.ends_on)}</span></span>
-   <span class="pill ${k.status_now}-p">${STATUS[k.status_now]}</span></div>
+ if(has("hooks"))$("hooks").innerHTML=BOARD.keys.length?BOARD.keys.map(k=>{
+  const c=countdown(k);return `
+  <article class="key ${k.status_now}">
+   <div class="top">
+    <span class="avatar" style="background:${tintFor(k.person)}">${esc(initials(k.person))}</span>
+    <span class="who"><b>${esc(k.person)}</b>
+     <span class="meta">${esc(k.role_label)}</span></span>
+    <span class="pill ${k.status_now}-p">${STATUS[k.status_now]}</span></div>
+   <p class="countdown${c.urgent?" urgent":""}">${esc(c.big)}<span>${esc(c.small)}</span></p>
    <div class="rooms">Rooms on this key:
     <span class="room-tags">${k.resource_labels.map(r=>`<span>${esc(r)}</span>`).join("")}</span>
    ${k.note?`<span class="meta">“${esc(k.note)}”</span><br>`:""}
    <span class="meta">${esc(k.workos_role_assignment||"")}</span></div>
    ${k.stamp
-     ?`<div style="margin-top:8px"><span class="stamp">${esc(k.stamp)}</span>
+     ?`<div style="margin-top:10px"><span class="stamp">${esc(k.stamp)}</span>
        <span class="meta"> ${esc(k.workos_action||"")}</span></div>`:""}
+   <div class="actions">
    ${k.status_now==="active"||k.status_now==="scheduled"
-     ?`<div style="margin-top:10px"><button class="takeback" data-take="${esc(k.id)}">
-       Take this key back now</button></div>`:""}
-  </div>`).join("");
+     ?`<button class="takeback" data-take="${esc(k.id)}">Take this key back now</button>`:""}
+    <button class="askas" data-ask="${esc(k.email)}">Ask the agent as ${esc(k.person.split(" ")[0])}</button>
+   </div>
+  </article>`;}).join("")
+  :`<div class="board-empty">No keys on the board.<br>
+    <a href="/lend">Lend the first spare key</a> — it will hang here with its end date.</div>`;
+ document.querySelectorAll("[data-ask]").forEach(btn=>btn.onclick=()=>{
+  sessionStorage.askAs=btn.dataset.ask;location.href="/rooms";});
  document.querySelectorAll("[data-take]").forEach(btn=>btn.onclick=async()=>{
-  if(btn.disabled)return;btn.disabled=true;
+  if(btn.disabled)return;const done=busy(btn,"Taking the key back…");
   const{status,body}=await api(`/api/keys/${btn.dataset.take}/take-back`,
    {method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify(pinPayload())});
+  done();
   say(status===200?`Key back. ${body.key.workos_action}`:
    (body.error||"Could not take that key back."));
   refresh();});
@@ -1556,20 +1638,20 @@ function renderRooms(){
    input.checked?"On this key":"Not on this key";});
 }
 if(has("askbtn"))$("askbtn").onclick=async()=>{
- if($("askbtn").disabled)return;$("askbtn").disabled=true;
+ if($("askbtn").disabled)return;const done=busy($("askbtn"),"Asking…");
  const payload={question:$("question").value};
  if(MODE==="demo"||PIN_FALLBACK) payload.as=$("as").value;
  const{body}=await api("/api/ask",{method:"POST",
   headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
  const box=$("answer"); box.textContent=body.answer||body.error||"";
  box.className=body.allowed?"":"refused"; box.id="answer";
- $("askbtn").disabled=false; refresh();
+ done(); refresh();
 };
 if(has("question"))$("question").addEventListener("keydown",e=>{
  if(e.key==="Enter")$("askbtn").click();});
 if(has("lend"))$("lend").onsubmit=async e=>{e.preventDefault();
  const submitBtn=e.target.querySelector('[type="submit"]');
- if(submitBtn.disabled)return;submitBtn.disabled=true;
+ if(submitBtn.disabled)return;const done=busy(submitBtn,"Lending the key…");
  const payload={...pinPayload(),person:$("l-person").value,email:$("l-email").value,
   role:$("l-role").value,note:$("l-note").value,
   resources:[...document.querySelectorAll("#l-rooms input:checked")].map(i=>i.value),
@@ -1580,8 +1662,9 @@ if(has("lend"))$("lend").onsubmit=async e=>{e.preventDefault();
   ?`Spare key lent to ${body.key.person} until ${body.key.ends_on}. ${body.key.workos_action}`
   :(body.error||"Could not lend that spare key."));
  if(status===201){$("l-person").value="";$("l-email").value="";$("l-note").value="";}
- submitBtn.disabled=false; refresh();};
-async function advance(days){
+ done(); refresh();};
+async function advance(days,btn){
+ const done=busy(btn,"Moving the calendar…");
  const{status,body}=await api("/api/clock/advance",{method:"POST",
   headers:{"Content-Type":"application/json"},
   body:JSON.stringify({...pinPayload(),days})});
@@ -1590,17 +1673,17 @@ async function advance(days){
     ?` KEY BACK — the agent took back: ${body.taken_back.join(", ")}. Ask as them now and it will say no.`
     :" No spare keys were due back.")
   :(body.error||"The calendar refused to move."));
- refresh();}
-if(has("plus1"))$("plus1").onclick=e=>{e.target.disabled=true;advance(1).finally(()=>e.target.disabled=false);};
-if(has("plus3"))$("plus3").onclick=e=>{e.target.disabled=true;advance(3).finally(()=>e.target.disabled=false);};
+ done(); refresh();}
+if(has("plus1"))$("plus1").onclick=e=>advance(1,e.target);
+if(has("plus3"))$("plus3").onclick=e=>advance(3,e.target);
 if(has("reset"))$("reset").onclick=async e=>{
- if(e.target.disabled)return;e.target.disabled=true;
+ if(e.target.disabled)return;const done=busy(e.target,"Resetting the house…");
  const{status,body}=await api("/api/reset",{method:"POST",
   headers:{"Content-Type":"application/json"},body:JSON.stringify(pinPayload())});
  say(status===200?"Demo house reset. Maya the cat sitter has her spare key again, and Rosa is back at $120.":
   (body.error||"Reset refused."));
  if(status===200){HAGGLE_MSG="";sessionStorage.removeItem("askAs");}
- e.target.disabled=false; refresh();};
+ done(); refresh();};
 const dollars=n=>"$"+Number(n).toLocaleString("en-US");
 let lastFee=null;
 function renderHaggle(lp){
@@ -1642,7 +1725,7 @@ function speakRosa(r){
   const pr=a.play();if(pr)pr.catch(()=>{});}catch(e){}}
 }
 async function hagglePost(path,payload){
- if(has("haggle-send"))$("haggle-send").disabled=true;
+ const doneSend=has("haggle-send")?busy($("haggle-send"),"Rosa is thinking…"):()=>{};
  if(has("haggle-deal"))$("haggle-deal").disabled=true;
  const{status,body}=await api(path,{method:"POST",
   headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
@@ -1651,7 +1734,7 @@ async function hagglePost(path,payload){
   body.drop>0?`dropped ${dollars(body.drop)}`:"",
   body.input_mode?`input: ${body.input_mode}`:"",
   body.voice_note||""].filter(Boolean).join(" · ");
- speakRosa(body); if(has("haggle-send"))$("haggle-send").disabled=false;
+ speakRosa(body); doneSend();
  refresh();
 }
 if(has("haggle-send"))$("haggle-send").onclick=()=>{const t=$("haggle-text").value.trim();
@@ -1738,31 +1821,41 @@ PAGE_ROUTES = {v["path"]: k for k, v in PAGES.items()}
 PAGE_ROUTES["/haggle"] = "haggle"  # friendly alias, canonical is /haggle-fee
 
 FAVICON_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-<rect width="64" height="64" rx="16" fill="#2f6b4f"/>
-<path d="M14 30 32 14l18 16" fill="none" stroke="#f4f1e9" stroke-width="5"
- stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M20 28v20h24V28" fill="none" stroke="#f4f1e9" stroke-width="5"
- stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="32" cy="38" r="4" fill="#f3e5c3"/>
-<path d="M32 42v6" stroke="#f3e5c3" stroke-width="4" stroke-linecap="round"/>
+<rect width="64" height="64" rx="12" fill="#46301e"/>
+<circle cx="20" cy="20" r="4" fill="#2e1f12"/><circle cx="44" cy="20" r="4" fill="#2e1f12"/>
+<circle cx="20" cy="44" r="4" fill="#2e1f12"/><circle cx="44" cy="44" r="4" fill="#2e1f12"/>
+<g transform="rotate(-8 32 34)"><rect x="17" y="14" width="30" height="40" rx="7"
+ fill="#fdf6e3" stroke="#c99b3f" stroke-width="3"/>
+<circle cx="32" cy="22" r="4.5" fill="#46301e" stroke="#c99b3f" stroke-width="2.5"/>
+<circle cx="32" cy="38" r="5" fill="none" stroke="#a87c2a" stroke-width="3"/>
+<path d="M35.5 41.5 42 48" stroke="#a87c2a" stroke-width="3" stroke-linecap="round"/></g>
 </svg>"""
 
 OG_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630">
-<rect width="1200" height="630" fill="#f4f1e9"/>
-<rect x="90" y="90" width="180" height="180" rx="44" fill="#2f6b4f"/>
-<path d="M125 185 180 135l55 50" fill="none" stroke="#f4f1e9" stroke-width="14"
- stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M142 178v62h76v-62" fill="none" stroke="#f4f1e9" stroke-width="14"
- stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="180" cy="208" r="11" fill="#f3e5c3"/>
-<text x="90" y="400" font-family="system-ui,sans-serif" font-size="92"
- font-weight="800" fill="#26332b">Keys Back</text>
-<text x="90" y="475" font-family="system-ui,sans-serif" font-size="44"
- fill="#4c5a50">Lend a spare key. Your agent takes it back.</text>
-<g transform="rotate(-3 950 480)"><rect x="790" y="425" width="320" height="105"
- rx="14" fill="none" stroke="#b03a2a" stroke-width="9"/>
-<text x="950" y="498" text-anchor="middle" font-family="system-ui,sans-serif"
- font-size="58" font-weight="900" letter-spacing="4" fill="#b03a2a">KEY BACK</text></g>
+<rect width="1200" height="630" fill="#5d4028"/>
+<g fill="#3d2817"><circle cx="80" cy="80" r="9"/><circle cx="220" cy="80" r="9"/>
+<circle cx="360" cy="80" r="9"/><circle cx="500" cy="80" r="9"/><circle cx="640" cy="80" r="9"/>
+<circle cx="780" cy="80" r="9"/><circle cx="920" cy="80" r="9"/><circle cx="1060" cy="80" r="9"/>
+<circle cx="80" cy="550" r="9"/><circle cx="220" cy="550" r="9"/><circle cx="360" cy="550" r="9"/>
+<circle cx="500" cy="550" r="9"/><circle cx="640" cy="550" r="9"/><circle cx="780" cy="550" r="9"/>
+<circle cx="920" cy="550" r="9"/><circle cx="1060" cy="550" r="9"/></g>
+<g transform="rotate(-3 300 300)"><rect x="150" y="150" width="300" height="320" rx="26"
+ fill="#fdf6e3" stroke="#c99b3f" stroke-width="8"/>
+<circle cx="300" cy="205" r="24" fill="#46301e" stroke="#c99b3f" stroke-width="8"/>
+<text x="300" y="330" text-anchor="middle" font-family="Georgia,serif" font-size="54"
+ font-weight="700" fill="#46301e">Maya R.</text>
+<text x="300" y="395" text-anchor="middle" font-family="system-ui,sans-serif" font-size="36"
+ fill="#7a6a58">cat sitter · back Sunday</text></g>
+<text x="540" y="285" font-family="Georgia,serif" font-size="96" font-weight="700"
+ fill="#f7ecd2">Keys Back</text>
+<text x="545" y="360" font-family="system-ui,sans-serif" font-size="42" fill="#e8d9b8">
+Lend a spare key. Your agent</text>
+<text x="545" y="415" font-family="system-ui,sans-serif" font-size="42" fill="#e8d9b8">
+takes it back itself.</text>
+<g transform="rotate(-3 830 510)"><rect x="640" y="460" width="380" height="100" rx="14"
+ fill="none" stroke="#e88a76" stroke-width="9"/>
+<text x="830" y="530" text-anchor="middle" font-family="system-ui,sans-serif" font-size="58"
+ font-weight="900" letter-spacing="4" fill="#e88a76">KEY BACK</text></g>
 </svg>"""
 
 
