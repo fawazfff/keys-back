@@ -144,7 +144,8 @@ def extract_offer(text):
     t = text.lower()
     for pattern in (r"\$\s*(\d+(?:\.\d+)?)",
                     r"(\d+(?:\.\d+)?)\s*(?:dollars|bucks|usd)\b",
-                    r"(?:make it|how about|offer|pay)\s*\$?(\d+(?:\.\d+)?)\b"):
+                    r"(?:make it|how about|offer|pay|can we do|could you do)\s*\$?(\d+(?:\.\d+)?)\b",
+                    r"\bdo\s+\$?(\d+(?:\.\d+)?)\s*(?:\?|please\b|$)"):
         m = re.search(pattern, t)
         if m:
             return int(round(float(m.group(1))))

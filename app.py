@@ -404,10 +404,13 @@ class KeysBack:
             return 400, {"error": "That lend form arrived mangled. "
                                   "Name, email, rooms and dates, plainly."}
         resources = list(dict.fromkeys(resources))  # dedupe, keep order
-        person, email = person.strip()[:60], email.strip().lower()[:254]
+        person = " ".join(person.split())[:60]
+        email = email.strip().lower()[:254]
         if not person:
             return 400, {"error": "Whose key is it? Add a name."}
-        if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
+        if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email) \
+                or ".." in email or email.split("@")[-1].startswith((".", "-")) \
+                or email.split("@")[-1].endswith((".", "-")):
             return 400, {"error": "That email does not look like an email. "
                                   "WorkOS sends the invitation there."}
         try:
@@ -422,15 +425,20 @@ class KeysBack:
             return 400, {"error": "That key would already be back: its last "
                                   "day has passed. Pick a last day from "
                                   "today onwards."}
+        if start < self.today():
+            return 400, {"error": "That key would already be out: its first "
+                                  "day has passed. Pick a first day from "
+                                  "today onwards, so nobody gets in earlier "
+                                  "than you meant."}
+        if (end - start).days + 1 > MAX_LEND_DAYS:
+            return 400, {"error": f"A spare key runs at most {MAX_LEND_DAYS} days "
+                                  "(WorkOS invitations expire in 1-30 days). "
+                                  "Lend it again if they are staying longer."}
         if (end - self.today()).days > MAX_LEND_DAYS:
             return 400, {"error": "A spare key can be lent at most "
                                   f"{MAX_LEND_DAYS} days ahead (WorkOS "
                                   "invitations expire in 1-30 days). Lend "
                                   "it nearer the day."}
-        if (end - start).days + 1 > MAX_LEND_DAYS:
-            return 400, {"error": f"A spare key runs at most {MAX_LEND_DAYS} days "
-                                  "(WorkOS invitations expire in 1-30 days). "
-                                  "Lend it again if they are staying longer."}
         # One live key per person for overlapping dates: a duplicate lend
         # is refused plainly here, not by leaking WorkOS's raw
         # "email already invited" error as a 502.
@@ -447,6 +455,28 @@ class KeysBack:
                                   f"key for {clash['starts_on']} to "
                                   f"{clash['ends_on']}. Take that key back "
                                   "first, or pick dates that do not overlap."}
+        if workos_client.mode() == "workos":
+            # WorkOS holds one live invitation per email for the house,
+            # so even a non-overlapping next stay (weekly cleaner, a
+            # guest coming back) cannot be invited until the first key
+            # comes back. Say that here, plainly, instead of letting
+            # WorkOS refuse it after the form is filled in.
+            with self.lock:
+                invited = next((k for k in self.state["keys"]
+                                if k["email"].lower() == email
+                                and k.get("status") == "lent"
+                                and k.get("workos_invitation_id")
+                                and not k.get("workos_user_id")
+                                and k["ends_on"] >= self.today().isoformat()),
+                               None)
+            if invited is not None:
+                return 409, {"error": f"{invited['person']} already has a "
+                                      f"spare key out for "
+                                      f"{invited['starts_on']} to "
+                                      f"{invited['ends_on']}, and WorkOS "
+                                      "keeps one live invitation per person "
+                                      "for this house. Lend the next stay "
+                                      "after that key comes back."}
         borrower_role = policy.workos_role_slug(role)
         room_roles = policy.workos_room_roles(resources)
         all_roles = policy.workos_roles_for_key(role, resources)
@@ -611,6 +641,13 @@ class KeysBack:
             self._sweep_locked()
             resource = policy.classify_question(question)
             if resource is None:
+                if re.search(r"\bdogs?\b", question.lower()):
+                    return {"answer": "No dog notes in this house manual — "
+                                      "it keeps Miso the cat's feeding "
+                                      "times, plus door, Wi-Fi, kitchen, "
+                                      "plants, bathroom and heating. Ask "
+                                      "the owner where the dog things live.",
+                            "resource": None, "allowed": False}
                 return {"answer": "I keep the house manual: door, Wi-Fi, cat, "
                                   "kitchen, plants, bathroom, heating. Ask me "
                                   "about one of those.",
@@ -1359,7 +1396,7 @@ const until=k=>k.status_now==="active"?`back after ${k.ends_on}`
  :`was due back ${k.ends_on}`;
 async function api(path,opts){const r=await fetch(path,opts);
  return{status:r.status,body:await r.json().catch(()=>({}))};}
-function pinPayload(){if(MODE!=="demo")return{};
+function pinPayload(){if(MODE!=="demo"&&!PIN_FALLBACK)return{};
  const el=document.querySelector(".pin-input");
  return{pin:(el&&el.value)||sessionStorage.pin||""};}
 let lastBoardSig="";

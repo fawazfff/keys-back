@@ -25,19 +25,20 @@ RESOURCES = {
         "label": "Wi-Fi",
         "note": "Demo network MapleHouse-5G, password demo-maple-2026. "
                 "The router is behind the TV if it sulks.",
-        "words": ["wifi", "wi-fi", "internet", "network", "password", "router"],
+        "words": ["wifi", "wi-fi", "wi fi", "wfi", "internet", "interent",
+                  "network", "password", "pasword", "passwrd", "router"],
     },
     "cat": {
         "label": "Miso the cat",
         "note": "Miso gets half a tin at 8am and 6pm, water topped up daily. "
                 "She will act starved at 5pm. She is lying.",
-        "words": ["cat", "miso", "feed", "food", "tin", "litter", "pet"],
+        "words": ["cat", "kitty", "miso", "feed", "food", "tin", "litter", "pet"],
     },
     "kitchen": {
         "label": "Kitchen",
         "note": "Help yourself to tea and anything in the door of the fridge. "
                 "The oven runs 10 degrees hot.",
-        "words": ["kitchen", "fridge", "oven", "cook", "tea", "food shop"],
+        "words": ["kitchen", "kichen", "fridge", "oven", "cook", "tea", "food shop"],
     },
     "plants": {
         "label": "Plants",
@@ -49,13 +50,13 @@ RESOURCES = {
         "label": "Bathroom",
         "note": "Spare towels are in the linen closet. The shower needs "
                 "30 seconds to run hot.",
-        "words": ["bathroom", "shower", "towel", "bath", "toilet"],
+        "words": ["bathroom", "bathrom", "shower", "towel", "bath", "toilet", "loo"],
     },
     "boiler": {
         "label": "Heating",
         "note": "Demo heating system is in the utility closet; the "
                 "thermostat is in the hallway.",
-        "words": ["boiler", "heating", "radiator", "hot water", "thermostat"],
+        "words": ["boiler", "heating", "heatting", "radiator", "hot water", "thermostat"],
     },
     "alarm": {
         "label": "Alarm",
@@ -83,7 +84,7 @@ NEVER_LENT = {"alarm", "documents", "photos"}
 ROLE_PRESETS = {
     "cat_sitter": ["front_door", "cat", "kitchen", "wifi", "plants"],
     "cleaner": ["front_door", "kitchen", "bathroom"],
-    "guest": ["wifi", "kitchen", "bathroom"],
+    "guest": ["front_door", "wifi", "kitchen", "bathroom"],
     "flatmate": ["front_door", "wifi", "kitchen", "bathroom", "plants", "boiler"],
     "landlord": ["front_door", "boiler"],
     "custom": ["front_door"],
@@ -193,12 +194,24 @@ def workos_role_mapping() -> dict:
 
 
 def classify_question(text: str) -> str | None:
-    """Map a plain question to a resource, longest keyword wins."""
-    lowered = f" {(text or '').lower()} "
+    """Map a plain question to a resource, longest keyword wins.
+
+    Whole words only (plurals allowed): substring matching sent
+    "carpet" to the cat and "look" to the bathroom. A dog question is
+    not a cat question: the manual keeps Miso's notes, no dog's, so
+    dog-only questions classify as nothing and the agent says so
+    plainly instead of refusing a cat room the asker never asked for.
+    """
+    lowered = (text or "").lower()
+    dog_only = bool(re.search(r"\bdogs?\b", lowered)) and not re.search(
+        r"\b(cat|kitty|miso)\b", lowered)
     best, best_len = None, 0
     for resource, spec in RESOURCES.items():
+        if dog_only and resource == "cat":
+            continue
         for word in spec["words"]:
-            if word in lowered and len(word) > best_len:
+            if re.search(r"\b" + re.escape(word) + r"s?\b", lowered) \
+                    and len(word) > best_len:
                 best, best_len = resource, len(word)
     return best
 

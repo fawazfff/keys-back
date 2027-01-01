@@ -959,5 +959,72 @@ class MultiPageAndHardeningTests(unittest.TestCase):
             tmp.cleanup()
 
 
+class NormalUserPersonaTests(unittest.TestCase):
+    """Regressions from the 10-homeowner simulated round (2027-01-01)."""
+
+    def test_guest_preset_can_get_in_the_front_door(self):
+        self.assertIn("front_door", policy.ROLE_PRESETS["guest"])
+
+    def test_typos_and_whole_words(self):
+        self.assertEqual(policy.classify_question("wfi pasword?"), "wifi")
+        self.assertEqual(policy.classify_question("heatting broken"), "boiler")
+        self.assertEqual(policy.classify_question("bathrom towels"), "bathroom")
+        self.assertIsNone(policy.classify_question("carpet stain, look at it"))
+        self.assertIsNone(policy.classify_question("where is dog food and lead?"))
+
+    def test_dog_question_gets_plain_no_dog_notes(self):
+        tmp, house = fresh_house()
+        try:
+            result = house.ask("maya@example.com", False,
+                               "where is dog food and lead?")
+            self.assertFalse(result["allowed"])
+            self.assertIn("No dog notes", result["answer"])
+        finally:
+            tmp.cleanup()
+
+    def test_pin_payload_sent_in_workos_pin_fallback(self):
+        # Live mode is workos + labelled PIN fallback: the PIN typed in
+        # the page must ride in owner payloads or every lend 401s.
+        self.assertIn('if(MODE!=="demo"&&!PIN_FALLBACK)return{};',
+                      app.PAGE)
+
+    def test_sloppy_name_email_and_past_start(self):
+        tmp, house = fresh_house()
+        try:
+            today = dt.date.today()
+            status, result = house.lend(
+                "  frau   weber ", "Frau.Weber@Example.com", "custom",
+                ["front_door", "plants"], today.isoformat(),
+                (today + dt.timedelta(days=2)).isoformat(), "", "owner")
+            self.assertEqual(status, 201)
+            self.assertEqual(result["key"]["person"], "frau weber")
+            self.assertEqual(result["key"]["email"], "frau.weber@example.com")
+            for email in ("ana@example..com", "ana@.example.com"):
+                status, _ = house.lend(
+                    "Ana", email, "guest", ["wifi"], today.isoformat(),
+                    today.isoformat(), "", "owner")
+                self.assertEqual(status, 400, email)
+            status, result = house.lend(
+                "Ben", "ben@example.com", "guest", ["wifi"],
+                (today - dt.timedelta(days=1)).isoformat(),
+                (today + dt.timedelta(days=1)).isoformat(), "", "owner")
+            self.assertEqual(status, 400)
+            self.assertIn("already be out", result["error"])
+            # Long stay starting soon: duration wording, not "lend nearer".
+            status, result = house.lend(
+                "Omar", "omar@example.com", "flatmate", ["wifi"],
+                today.isoformat(),
+                (today + dt.timedelta(days=45)).isoformat(), "", "owner")
+            self.assertEqual(status, 400)
+            self.assertIn("runs at most", result["error"])
+        finally:
+            tmp.cleanup()
+
+    def test_haggle_plain_number_offer_is_heard(self):
+        self.assertEqual(haggle.extract_offer("hi rosa, can we do 70?"), 70)
+        self.assertEqual(haggle.extract_offer("could you do 95 please"), 95)
+        self.assertIsNone(haggle.extract_offer("i stay 3 nights, do you mind"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -291,7 +291,7 @@ key, then ask as Maya again and get refused. "Reset the demo house" at
 the bottom reseeds for another take; the house notebook is never
 cleared.
 
-Tests (54: policy, room→WorkOS role mapping, board states, ask
+Tests (62: policy, room→WorkOS role mapping, board states, ask
 filtering, hero expiry sweep, lend/take-back, pickup role assignment,
 labelled local fallback, household language, persistence, custom
 WorkOS wrapper, HTTP, and the Last Price fee haggle — floor guard, no floor
