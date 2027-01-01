@@ -525,10 +525,12 @@ class HeroAndFallbackTests(unittest.TestCase):
                 mock.patch.object(workos_client, "create_membership",
                                   return_value={"id": "om_maya"}) as create, \
                 mock.patch.object(workos_client, "send_invitation") as send:
+            # Return visit after her seeded key ends (overlapping
+            # duplicate lends are refused, see duplicate-lend test).
             status, result = self.house.lend(
                 "Maya R.", "maya@example.com", "cat_sitter", ["cat", "wifi"],
-                today.isoformat(),
-                (today + dt.timedelta(days=2)).isoformat(), "",
+                (today + dt.timedelta(days=4)).isoformat(),
+                (today + dt.timedelta(days=6)).isoformat(), "",
                 "owner@example.com")
         self.assertEqual(status, 201)
         send.assert_not_called()
@@ -914,6 +916,47 @@ class MultiPageAndHardeningTests(unittest.TestCase):
         self.assertTrue(result["ok"])
         self.assertEqual(result["status"], "haggling")
         self.assertIn("make your case first", result["reply"])
+
+    def test_lowball_counter_offer_is_not_a_deal(self):
+        # "I will pay $1" contains deal talk, but the named offer is far
+        # below Rosa's price: it is a counter-offer and must not lock
+        # the fee at her price.
+        game = haggle.new_fee()
+        haggle.haggle(game, "regular guest, leave it tidy, $95 please",
+                      "guest")
+        self.assertEqual(game["price"], 95)
+        result = haggle.haggle(
+            game, "I will pay $1 only, take it or I walk away", "guest")
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["status"], "haggling")
+        self.assertIsNone(game["agreed_fee"])
+        self.assertEqual(game["price"], 95)  # insulting offer, no drop
+        # Accepting at the current price still locks.
+        result = haggle.haggle(game, "deal, I will pay $95", "guest")
+        self.assertEqual(result["status"], "deal")
+        self.assertEqual(game["agreed_fee"], 95)
+
+    def test_duplicate_overlapping_lend_is_409(self):
+        tmp, house = fresh_house()
+        try:
+            today = dt.date.today().isoformat()
+            end = (dt.date.today() + dt.timedelta(days=2)).isoformat()
+            status, _ = house.lend("Ana", "ana@example.com", "guest",
+                                   ["wifi"], today, end, "", "owner")
+            self.assertEqual(status, 201)
+            status, result = house.lend("Ana", "ana@example.com", "guest",
+                                        ["kitchen"], today, end, "",
+                                        "owner")
+            self.assertEqual(status, 409)
+            self.assertIn("already holds a spare key", result["error"])
+            # Non-overlapping future lend to the same person is fine.
+            later = (dt.date.today() + dt.timedelta(days=5)).isoformat()
+            later_end = (dt.date.today() + dt.timedelta(days=6)).isoformat()
+            status, _ = house.lend("Ana", "ana@example.com", "guest",
+                                   ["wifi"], later, later_end, "", "owner")
+            self.assertEqual(status, 201)
+        finally:
+            tmp.cleanup()
 
 
 if __name__ == "__main__":

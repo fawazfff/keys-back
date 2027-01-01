@@ -191,10 +191,16 @@ def haggle(game, text, player="Guest"):
     prev = game["price"]
     game["round"] += 1
 
+    # A named offer below the current price is a counter-offer, never a
+    # deal acceptance: "I will pay $1 only, take it or I walk away" must
+    # not lock the fee at Rosa's price just because it contains "I will
+    # pay". Only deal talk with no lower offer attached accepts.
+    offer = extract_offer(t)
+    deal_talk = _hits(DEAL, t) and not (offer is not None and offer < prev)
     # Deal accepted at current price (only meaningful once price has moved or round > 1)
-    if _hits(DEAL, t) and game["round"] > 1:
+    if deal_talk and game["round"] > 1:
         return _close_deal(game, player, prev, text)
-    if _hits(DEAL, t):
+    if deal_talk:
         reply = (f"That is quick! {_money(game['price'])} is my opening "
                  "price \u2014 make your case first, or press the DEAL "
                  "button if you really want to lock it in as it is.")
@@ -215,7 +221,6 @@ def haggle(game, text, player="Guest"):
     rude = _hits(RUDE, t)
     walk = _hits(WALK_AWAY, t)
     score, reasons, cats = score_argument(text, game)
-    offer = extract_offer(t)
 
     patience_delta = -8  # every round costs a little patience
     if "greeting" in cats:

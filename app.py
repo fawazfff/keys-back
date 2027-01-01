@@ -431,6 +431,22 @@ class KeysBack:
             return 400, {"error": f"A spare key runs at most {MAX_LEND_DAYS} days "
                                   "(WorkOS invitations expire in 1-30 days). "
                                   "Lend it again if they are staying longer."}
+        # One live key per person for overlapping dates: a duplicate lend
+        # is refused plainly here, not by leaking WorkOS's raw
+        # "email already invited" error as a 502.
+        with self.lock:
+            clash = next((k for k in self.state["keys"]
+                          if k["email"].lower() == email
+                          and k.get("status") == "lent"
+                          and k["starts_on"] <= ends_on
+                          and k["ends_on"] >= starts_on
+                          and k["ends_on"] >= self.today().isoformat()),
+                         None)
+        if clash is not None:
+            return 409, {"error": f"{clash['person']} already holds a spare "
+                                  f"key for {clash['starts_on']} to "
+                                  f"{clash['ends_on']}. Take that key back "
+                                  "first, or pick dates that do not overlap."}
         borrower_role = policy.workos_role_slug(role)
         room_roles = policy.workos_room_roles(resources)
         all_roles = policy.workos_roles_for_key(role, resources)
@@ -479,6 +495,13 @@ class KeysBack:
                         "membership when they sign in and pick the key up")
                     key["workos_action"] = key["workos_role_assignment"]
             except Exception as exc:
+                if "already invited" in str(exc).lower() or \
+                        "email_already" in str(exc).lower():
+                    return 409, {"error": f"{email} already has a WorkOS "
+                                          "invitation for this house. Take "
+                                          "their current key back first, or "
+                                          "lend once that invitation is "
+                                          "revoked."}
                 return 502, {"error": "WorkOS lend failed, key not lent: "
                                       f"{exc}"}
         elif workos_client.mode() == "workos":
@@ -1798,6 +1821,8 @@ class Handler(BaseHTTPRequestHandler):
                 pin = payload.get("pin", "")
                 if isinstance(pin, (str, int)) and str(pin) == DEMO_PIN:
                     return "owner (demo PIN fallback, sign-in exchange blocked)", ""
+                if pin:
+                    return None, "Wrong demo PIN. No key moved."
             if not session:
                 return None, "Sign in with WorkOS first. The link alone lends no keys."
             if not workos_client.owner_allowed(session.get("email")):
