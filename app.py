@@ -1254,9 +1254,97 @@ transition:transform .3s cubic-bezier(.22,1,.36,1),opacity .3s ease;z-index:50;p
 .clock{grid-template-columns:1fr 1fr}.clock .meta{grid-column:1/-1}
 .askrow,.haggle .row{grid-template-columns:1fr}
 .askrow button,.haggle .row button{width:100%}}
+/* --- desktop + tablet: the board gets the whole wall ---
+   Phone keeps the single column above. From tablet up, main becomes a
+   12-column wall: problem + CTA + counters on the left, the walnut
+   pegboard with its brass tags on the right, rooms as a plate grid,
+   the notebook ledger in two ruled columns. */
+.page-head:empty{display:none}
+main{grid-template-columns:minmax(0,1fr)}
+@media(min-width:768px){
+main{max-width:980px;padding:24px 28px 48px;gap:22px;
+grid-template-columns:repeat(12,minmax(0,1fr))}
+main>*{grid-column:1/-1}
+.topbar{gap:14px}
+.house-mark{width:56px;height:56px}
+.topbar h1{font-size:24px}
+.topbar .where{max-width:none;font-size:13px}
+nav.pages{overflow:visible;flex-wrap:wrap;gap:8px}
+nav.pages a{padding:10px 18px;font-size:14.5px}
+.greeting h2{font-size:clamp(36px,4.6vw,44px);max-width:17em}
+.greeting p{font-size:16.5px}
+.page-head h2{font-size:38px}
+.page-head p{font-size:16px;max-width:42em}
+.board-panel{padding:24px 22px 22px}
+.sec-head h2{font-size:23px}
+.hooks{grid-template-columns:1fr 1fr;gap:18px}
+.room-grid{grid-template-columns:repeat(3,1fr);gap:16px}
+.locked ul{grid-template-columns:repeat(3,1fr);gap:10px 18px}
+.checks{grid-template-columns:repeat(3,1fr)}
+.card{padding:24px}
+.glance{gap:14px}
+.stat{padding:16px 18px 13px;min-height:92px}
+.stat .n{font-size:32px}
+#pincard-board{grid-column:1/8}
+.clock-card{grid-column:8/-1}
+.clock{grid-template-columns:1fr 1fr}
+.clock .meta{grid-column:1/-1}
+.audit{display:grid;grid-template-columns:1fr 1fr;column-gap:44px;align-items:start}
+.haggle .price{font-size:54px}
+footer{max-width:82ch}
+}
+@media(min-width:1100px){
+main{max-width:1240px;padding:30px 36px 60px;gap:26px;grid-auto-flow:dense}
+.house-mark{width:60px;height:60px}
+.house-mark svg{width:30px;height:30px}
+.topbar h1{font-size:26px;letter-spacing:3px}
+.topbar .today{font-size:13px}
+nav.pages{gap:9px}
+nav.pages a{min-height:48px;padding:11px 20px;font-size:15px}
+nav.pages a.cross{margin-left:auto}
+/* board page: problem + CTA left rail, pegboard right */
+.greeting{grid-column:1/6;align-self:start;padding-top:16px}
+.greeting h2{font-size:52px;line-height:1.08;max-width:11em}
+.greeting p{font-size:17px;max-width:31em}
+.cta-row{margin-top:20px}
+.cta-row a{min-height:56px;padding:15px 24px;font-size:16.5px}
+.hero{grid-column:1/-1}
+#board{grid-column:6/-1;grid-row:span 2;padding:26px 24px 24px}
+.glance-wrap{grid-column:1/6;align-self:start}
+.glance{grid-template-columns:1fr;gap:12px}
+.stat{flex-direction:row;align-items:center;justify-content:flex-start;gap:16px;min-height:64px;padding:13px 18px}
+.key b{white-space:nowrap}
+.key .pill{font-size:10px;padding:5px 8px}
+.stat .t{margin-top:0;font-size:13.5px}
+.stat.day .n{padding-top:0}
+#pincard-board{grid-column:1/8}
+.clock-card{grid-column:8/-1}
+/* rooms page: hook plates across the board, agent card two-column */
+.page-rooms .room-grid{grid-template-columns:repeat(4,1fr);gap:18px}
+.room-tile{min-height:132px;padding:26px 16px 16px}
+.ask-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);
+column-gap:40px;align-items:start}
+.ask-card h2{grid-column:1;grid-row:1}
+.ask-card .sub{grid-column:1;grid-row:2}
+.ask-card label{grid-column:2;grid-row:1}
+.ask-card .askrow{grid-column:2;grid-row:2;margin-top:0!important}
+.ask-card #answer{grid-column:2;grid-row:3;margin-top:10px!important}
+/* lend page: room plates four across, form breathes */
+.page-lend .checks{grid-template-columns:repeat(4,1fr)}
+.lend-card form>button.primary{justify-self:start;padding:14px 30px}
+.authbox label{max-width:440px}
+/* haggle page: Rosa's note pinned centre-wall, wider */
+.haggle{grid-column:2/12;padding:30px 34px}
+.haggle .price{font-size:60px}
+.haggle #haggle-reply{font-size:18px}
+/* notebook page: the ruled ledger in two columns */
+.audit{column-gap:56px}
+.audit div{font-size:14.5px;padding:12px 0 12px 26px}
+.page-head{grid-column:1/10}
+}
 @media(prefers-reduced-motion:reduce){main>*,.hero .bigstamp,.haggle .price.pop,
 .stamp,.skeleton,.haggle .micbtn.recording{animation:none}*{transition:none!important}}
-</style></head><body>
+</style></head><body class="page-__PAGEKEY__">
 <main>
 <div class="topbar">
  <div class="house-mark" aria-hidden="true"><svg viewBox="0 0 24 24">
@@ -1287,7 +1375,7 @@ transition:transform .3s cubic-bezier(.22,1,.36,1),opacity .3s ease;z-index:50;p
  <div class="hooks" id="hooks"><div class="skeleton">Hanging the keys on their hooks…</div></div>
 </section>
 
-<section aria-label="Home at a glance">
+<section class="glance-wrap" aria-label="Home at a glance">
  <div class="glance" id="glance"></div>
  <div class="agreed-strip" id="agreedstrip" aria-live="polite"></div>
 </section>
@@ -1312,7 +1400,7 @@ transition:transform .3s cubic-bezier(.22,1,.36,1),opacity .3s ease;z-index:50;p
  </div>
 </section>
 
-<section class="card"><h2>Ask the house agent</h2>
+<section class="card ask-card"><h2>Ask the house agent</h2>
 <p class="sub">It keeps the house manual and answers for the rooms on your
 spare key, and no others. Try asking about Miso, then the alarm code.</p>
 <label id="aslabel">Who's asking?
@@ -1354,7 +1442,7 @@ Sprite at <a href="/last-price/"><b>/last-price</b></a>.</p></div></section>
 
 <!--/page-->
 <!--page:lend-->
-<section class="card"><h2>Lend a spare key <span class="meta">(owner)</span></h2>
+<section class="card lend-card"><h2>Lend a spare key <span class="meta">(owner)</span></h2>
 <p class="sub">Pick the person, pick their rooms, pick the last day.
 The agent takes the key back after that day, by itself.</p>
 <form id="lend">
@@ -1381,7 +1469,7 @@ lent, to anyone, so they are not rooms you can tap above.</p>
 
 <!--/page-->
 <!--page:board-->
-<section class="card"><h2>Fast-forward the house calendar <span class="meta">(demo)</span></h2>
+<section class="card clock-card"><h2>Fast-forward the house calendar <span class="meta">(demo)</span></h2>
 <p class="sub">Jump past a key's last day and watch the agent take it back itself.</p>
 <div class="clock"><span class="meta" id="clockmeta"></span>
 <button id="plus1" type="button">Tomorrow →</button>
@@ -1391,7 +1479,7 @@ For real, the same check runs on the real date whenever the Sprite wakes up.</p>
 
 <!--/page-->
 <!--page:notebook-->
-<section class="card"><h2>The house notebook</h2>
+<section class="card notebook-card"><h2>The house notebook</h2>
 <p class="sub">Every lend and take-back, dated — the proof a key came back.</p>
 <div class="audit" id="audit"><p class="meta">Opening the notebook…</p></div>
 <div style="margin-top:16px"><div class="authbox"></div>
@@ -1876,7 +1964,8 @@ def render_page(page: str) -> str:
                 .replace("__DESC__", meta["desc"])
                 .replace("__PATH__", meta["path"])
                 .replace("__NAV__", nav)
-                .replace("__PAGEHEAD__", meta["head"]))
+                .replace("__PAGEHEAD__", meta["head"])
+                .replace("__PAGEKEY__", page))
 
 
 def render_404() -> str:

@@ -53,7 +53,10 @@ picker uses the same hook plates (tap to put a room on the key), Rosa's
 fee haggle is a note pinned by the door, and the house notebook is a
 ruled ledger. Serif display type, brass plaques for nav, warm wall
 cream — deliberately nothing like the Last Price stall sharing the
-Sprite. Phone-first, flat colour, press feedback, skeleton tags while
+Sprite. Responsive: on desktop the board gets the whole wall (problem
+and counters left, pegboard tags right, rooms as a four-across plate
+grid, notebook ledger in two columns; tablet in between), phone keeps
+the single column. Flat colour, press feedback, skeleton tags while
 the board loads, and a retry banner if it cannot. All functionality,
 ids, APIs, roles and the self-revoke sweep are unchanged by the design.
 
