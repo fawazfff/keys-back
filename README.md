@@ -60,6 +60,18 @@ throughout. Desktop shows four tags across, tablet two, phone one;
 all functionality, ids, APIs, roles and the self-revoke sweep are
 unchanged by the design.
 
+Real photographs sit in the same wall: a brass hotel key rack beside the
+hero type (Maya's tag hangs over it), keys being handed over on the lend
+page, a numbered key pegboard on the rooms page, and a key left in a
+door lock in the notebook. All four are free to use under the Pexels
+License, self-hosted as WebP under `photos/` (never hotlinked), with
+credits in each caption, the footer, `/api/evidence` and here:
+
+- `photos/hotel-key-rack.webp` — Alex Gonzo, https://www.pexels.com/photo/a-row-of-bells-hanging-on-a-wooden-shelf-27101225/
+- `photos/handing-over-keys.webp` — Alena Darmel, https://www.pexels.com/photo/a-person-giving-a-bundle-of-keys-to-another-person-7642000/
+- `photos/key-pegboard.webp` — halilibrahimxq, https://www.pexels.com/photo/a-variety-of-keys-hanging-on-hooks-18101862/
+- `photos/key-in-door.webp` — Henry Acevedo, https://www.pexels.com/photo/key-in-door-20270229/
+
 ## Last Price fee haggle (integrated)
 
 The deposit/cleaning-fee haggle is the Last Price fee haggle built
@@ -433,6 +445,7 @@ On `/api/evidence`, confirm before claiming anything:
 - `policy.py` — rooms, borrower presets, room→WorkOS role mapping, never-lent list, question matching, access decisions
 - `workos_client.py` — Sprites custom API connector wrapper for WorkOS: AuthKit, invitations, membership role assignment + deactivation
 - `tests/test_keys_back.py` — 54 policy, house, role-mapping, wrapper, HTTP and Last Price fee-haggle tests
+- `photos/` — four self-hosted WebP photographs (Pexels License, credits above)
 - `start.sh` — executable start script (`./start.sh`, `PORT` env)
 - `.env.example` — every environment variable, defaults filled in
 - `DEMO_SCRIPT.md` — the 60-second demo script (`DEMO.md` points here)

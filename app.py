@@ -56,6 +56,41 @@ import workos_client
 
 BASE = Path(__file__).resolve().parent
 
+# Real photographs, self-hosted under photos/ (never hotlinked). All four
+# are Pexels License (free to use); credits also in the page footer and
+# README. The whitelist below is the only static-file route: no directory
+# listing, no path traversal.
+PHOTOS = {
+    "hotel-key-rack.webp": {
+        "author": "Alex Gonzo",
+        "source": "https://www.pexels.com/photo/a-row-of-bells-hanging-on-a-wooden-shelf-27101225/",
+        "license": "Pexels License (free to use)",
+        "alt": "Brass hotel keys with gold tassels hanging in numbered "
+               "wooden pigeonholes, rooms 115 to 129",
+    },
+    "handing-over-keys.webp": {
+        "author": "Alena Darmel",
+        "source": "https://www.pexels.com/photo/a-person-giving-a-bundle-of-keys-to-another-person-7642000/",
+        "license": "Pexels License (free to use)",
+        "alt": "One person handing a small bunch of house keys into "
+               "another person's open hand",
+    },
+    "key-pegboard.webp": {
+        "author": "halilibrahimxq",
+        "source": "https://www.pexels.com/photo/a-variety-of-keys-hanging-on-hooks-18101862/",
+        "license": "Pexels License (free to use)",
+        "alt": "Rows of spare keys hanging on numbered hooks on a "
+               "pegboard wall, in warm sunlight",
+    },
+    "key-in-door.webp": {
+        "author": "Henry Acevedo",
+        "source": "https://www.pexels.com/photo/key-in-door-20270229/",
+        "license": "Pexels License (free to use)",
+        "alt": "A key left in the lock of a wooden door, with a second "
+               "key hanging from its ring",
+    },
+}
+
 
 def _env(*names: str, default: str = "") -> str:
     for name in names:
@@ -919,6 +954,9 @@ def evidence() -> dict:
         "keys_back": board["keys_back"],
         "audit_entries": HOUSE.audit_count(),
         "pages": ["/", "/rooms", "/lend", "/haggle-fee", "/notebook"],
+        "photos": [{"file": f"/photos/{name}", **meta}
+                   for name, meta in PHOTOS.items()],
+        "photos_self_hosted": True,
         "never_lent": sorted(policy.NEVER_LENT),
         "role_presets": policy.ROLE_PRESETS,
         "rooms_mapped_to_workos_roles": True,
@@ -1047,6 +1085,24 @@ box-shadow:inset 0 0 0 1.5px var(--brass-bright)}
 .cta-row a:active{transform:translateY(1px)}
 .hero-key{display:grid;place-items:center;padding:30px 0}
 .hero-key svg{width:min(300px,70vw);height:auto;filter:drop-shadow(18px 24px 18px var(--shadow-soft))}
+/* real photographs on the walnut panel: framed like the key rack itself */
+.photo{margin:0;min-width:0}
+.photo img{display:block;width:100%;height:100%;object-fit:cover;
+border:1px solid var(--brass-dark);box-shadow:14px 22px 24px var(--shadow-soft)}
+.photo figcaption{font-size:12.5px;line-height:1.55;color:var(--cream-dim);
+margin-top:9px}
+.photo figcaption a{color:var(--cream-dim)}
+.card .photo figcaption{color:var(--muted)}
+.card .photo figcaption a{color:var(--muted)}
+.hero-photo{position:relative;justify-self:end;width:min(430px,100%)}
+.hero-photo img{aspect-ratio:4/5}
+.hero-photo .hero-tag{position:absolute;left:-34px;bottom:34px;width:118px;
+transform:rotate(-6deg);filter:drop-shadow(10px 14px 12px var(--shadow-soft))}
+.wide-photo img{aspect-ratio:16/5.2}
+.lend-photo{margin:2px 0 20px}
+.lend-photo img{aspect-ratio:16/4.8;object-position:center 42%}
+.notebook-photo{margin:2px 0 18px}
+.notebook-photo img{aspect-ratio:16/6.4;object-position:center 56%}
 .page-head h2{font-family:var(--serif);font-size:52px;line-height:1.05;font-weight:600;
 margin:10px 0 12px;color:var(--cream)}
 .page-head p{margin:0;font-size:16.5px;line-height:1.6;color:var(--cream-dim);max-width:38em}
@@ -1304,7 +1360,9 @@ main{padding:20px 26px 48px}
 .room-grid{grid-template-columns:repeat(2,minmax(0,1fr));padding-inline:26px}
 .checks{grid-template-columns:repeat(2,minmax(0,1fr));padding-inline:26px}
 .locked ul{grid-template-columns:1fr}
-.page-head h2{font-size:44px}}
+.page-head h2{font-size:44px}
+.hero-photo{width:min(340px,100%)}
+.wide-photo img{aspect-ratio:16/8}}
 /* phone */
 @media(max-width:640px){
 main{padding:16px 18px 44px;gap:22px}
@@ -1320,6 +1378,10 @@ nav.pages a.cross{margin-left:0}
 .greeting p{font-size:16px}
 .hero-key{padding:26px 0 6px}
 .hero-key svg{width:min(210px,58vw)}
+.hero-photo{justify-self:stretch;width:100%;margin-top:14px}
+.hero-photo img{aspect-ratio:16/11}
+.hero-photo .hero-tag{left:auto;right:10px;bottom:42px;width:92px}
+.wide-photo img,.lend-photo img,.notebook-photo img{aspect-ratio:16/10}
 .page-head h2{font-size:40px}
 .hooks{grid-template-columns:minmax(0,1fr);gap:58px;padding:54px 18px 8px}
 .key{min-height:0;padding:54px 34px 42px}
@@ -1362,7 +1424,11 @@ nav.pages a.cross{margin-left:0}
   <a class="alt" href="#board">Who's holding one</a>
  </div>
  </div>
- <div class="hero-key" aria-hidden="true"><svg viewBox="0 0 300 380" role="img">
+ <figure class="photo hero-photo">
+ <img src="/photos/hotel-key-rack.webp" width="900" height="1350"
+  alt="Brass hotel keys with gold tassels hanging in numbered wooden pigeonholes, rooms 115 to 129"
+  fetchpriority="high" decoding="async">
+ <svg class="hero-tag" viewBox="0 0 300 380" aria-hidden="true">
  <rect x="118" y="34" width="118" height="15" rx="7" style="fill:var(--brass-bright)"/>
  <circle cx="242" cy="41" r="17" style="fill:var(--brass-light)"/>
  <ellipse cx="128" cy="86" rx="34" ry="46" fill="none" style="stroke:var(--brass-light)" stroke-width="9"/>
@@ -1379,7 +1445,9 @@ nav.pages a.cross{margin-left:0}
   <rect x="211" y="160" width="14" height="172" rx="7" style="fill:var(--brass)"/>
   <rect x="225" y="276" width="28" height="13" rx="4" style="fill:var(--brass)"/>
   <rect x="225" y="306" width="21" height="13" rx="4" style="fill:var(--brass)"/>
- </g></svg></div>
+ </g></svg>
+ <figcaption>The real thing: a hotel key rack. Photo by <a href="https://www.pexels.com/photo/a-row-of-bells-hanging-on-a-wooden-shelf-27101225/">Alex Gonzo</a>, Pexels License.</figcaption>
+</figure>
 </div>
 <section class="hero" id="hero" aria-live="polite"></section>
 
@@ -1413,6 +1481,14 @@ nav.pages a.cross{margin-left:0}
   in the code, not just this page. No lend can include them.</p>
  </div>
 </section>
+
+<figure class="photo wide-photo">
+ <img src="/photos/key-pegboard.webp" width="1200" height="1500" loading="lazy" decoding="async"
+  alt="Rows of spare keys hanging on numbered hooks on a pegboard wall, in warm sunlight">
+ <figcaption>Every hook numbered, every key accounted for. Photo by
+ <a href="https://www.pexels.com/photo/a-variety-of-keys-hanging-on-hooks-18101862/">halilibrahimxq</a>,
+ Pexels License.</figcaption>
+</figure>
 
 <section class="card ask-card"><h2>Ask the house agent</h2>
 <p class="sub">It keeps the house manual and answers for the rooms on your
@@ -1459,6 +1535,13 @@ Sprite at <a href="/last-price/"><b>/last-price</b></a>.</p></div></section>
 <section class="card lend-card"><h2>Lend a spare key <span class="meta">(owner)</span></h2>
 <p class="sub">Pick the person, pick their rooms, pick the last day.
 The agent takes the key back after that day, by itself.</p>
+<figure class="photo lend-photo">
+ <img src="/photos/handing-over-keys.webp" width="1400" height="934" loading="lazy" decoding="async"
+  alt="One person handing a small bunch of house keys into another person's open hand">
+ <figcaption>The handover this form replaces with a date. Photo by
+ <a href="https://www.pexels.com/photo/a-person-giving-a-bundle-of-keys-to-another-person-7642000/">Alena Darmel</a>,
+ Pexels License.</figcaption>
+</figure>
 <form id="lend">
 <div class="grid2">
 <label>Name<input id="l-person" maxlength="60" placeholder="e.g. Ana M." required></label>
@@ -1495,6 +1578,13 @@ For real, the same check runs on the real date whenever the Sprite wakes up.</p>
 <!--page:notebook-->
 <section class="card notebook-card"><h2>The house notebook</h2>
 <p class="sub">Every lend and take-back, dated — the proof a key came back.</p>
+<figure class="photo notebook-photo">
+ <img src="/photos/key-in-door.webp" width="900" height="1350" loading="lazy" decoding="async"
+  alt="A key left in the lock of a wooden door, with a second key hanging from its ring">
+ <figcaption>Back in the door, where it belongs. Photo by
+ <a href="https://www.pexels.com/photo/key-in-door-20270229/">Henry Acevedo</a>,
+ Pexels License.</figcaption>
+</figure>
 <div class="audit" id="audit"><p class="meta">Opening the notebook…</p></div>
 <div style="margin-top:16px"><div class="authbox"></div>
 <button id="reset" type="button">Reset the demo house (owner only)</button>
@@ -1510,6 +1600,11 @@ through a Sprites custom API connector (a small hand-written wrapper) —
 there is no native WorkOS connector here, and the README says so plainly.
 The cleaning-fee haggle is the integrated Last Price fee haggle; the
 standalone Last Price game shares this Sprite at <a href="/last-price/">/last-price</a>.
+<br>Photographs (Pexels License, free to use, self-hosted here):
+<a href="https://www.pexels.com/photo/a-row-of-bells-hanging-on-a-wooden-shelf-27101225/">Alex Gonzo</a> (hotel key rack),
+<a href="https://www.pexels.com/photo/a-person-giving-a-bundle-of-keys-to-another-person-7642000/">Alena Darmel</a> (handing over keys),
+<a href="https://www.pexels.com/photo/a-variety-of-keys-hanging-on-hooks-18101862/">halilibrahimxq</a> (key pegboard),
+<a href="https://www.pexels.com/photo/key-in-door-20270229/">Henry Acevedo</a> (key in door).
 <br><a href="/notebook">House notebook</a> · <a href="/api/evidence">Evidence (JSON)</a> · <a href="/last-price/">Last Price! game (shares this Sprite)</a></footer>
 <div id="toast" role="status" aria-live="polite"></div>
 </main>
@@ -2075,6 +2170,20 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Location", path.rstrip("/"))
             self.send_header("Content-Length", "0")
             self.end_headers()
+        elif path.startswith("/photos/") and path[8:] in PHOTOS:
+            photo = BASE / "photos" / path[8:]
+            # Repo copy ships base64 text (the GitHub snapshot push is
+            # UTF-8 only); decode it when the .webp itself is absent.
+            body = (photo.read_bytes() if photo.exists() else
+                    base64.b64decode(
+                        (BASE / "photos" / (path[8:] + ".b64")).read_text()))
+            self.send_response(200)
+            self.send_header("Content-Type", "image/webp")
+            self.send_header("Cache-Control", "public, max-age=86400")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(body)
         elif path in ("/favicon.svg", "/favicon.ico"):
             body = FAVICON_SVG.encode()
             self.send_response(200)

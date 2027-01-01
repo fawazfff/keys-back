@@ -372,6 +372,38 @@ class HttpTests(unittest.TestCase):
         self.assertFalse(evidence["native_sprites_workos_connector"])
         self.assertTrue(evidence["seeded_demo_house"])
 
+    def test_photos_self_hosted_credited_and_whitelisted(self):
+        # Real photos: served from photos/, credited, never hotlinked.
+        for name, meta in app.PHOTOS.items():
+            url = f"http://127.0.0.1:{self.port}/photos/{name}"
+            with urllib.request.urlopen(url, timeout=5) as resp:
+                body = resp.read()
+                self.assertEqual(resp.status, 200)
+                self.assertEqual(resp.headers.get_content_type(), "image/webp")
+            self.assertEqual(body[:4], b"RIFF")
+            self.assertLess(len(body), 300_000)
+            self.assertIn("Pexels License", meta["license"])
+        for page_path, photo in [("/", "hotel-key-rack.webp"),
+                                 ("/lend", "handing-over-keys.webp"),
+                                 ("/rooms", "key-pegboard.webp"),
+                                 ("/notebook", "key-in-door.webp")]:
+            status, page = self.call(page_path)
+            self.assertEqual(status, 200)
+            self.assertIn(f'src="/photos/{photo}"', page)
+            self.assertIn("Pexels License", page)  # caption + footer credit
+            self.assertNotIn("images.pexels.com", page)  # no hotlinking
+        status, evidence = self.call("/api/evidence")
+        evidence = json.loads(evidence)
+        self.assertTrue(evidence["photos_self_hosted"])
+        self.assertEqual(len(evidence["photos"]), 4)
+        # Whitelist only: no traversal, no arbitrary static files.
+        for bad in ("/photos/../app.py", "/photos/nope.webp"):
+            try:
+                self.call(bad)
+                self.fail(f"{bad} should 404")
+            except urllib.error.HTTPError as exc:
+                self.assertEqual(exc.code, 404)
+
     def test_ask_and_owner_only_lend_over_http(self):
         status, result = self.call("/api/ask", {
             "as": "maya@example.com", "question": "How do I feed Miso?"})
