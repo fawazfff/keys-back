@@ -978,379 +978,373 @@ PAGE = """<!doctype html>
 <meta property="og:url" content="https://keys-back-cav23.sprites.app__PATH__">
 <meta property="og:image" content="https://keys-back-cav23.sprites.app/og.svg">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#46301e">
+<meta name="theme-color" content="#33200f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-:root{--ink:#2e2118;--muted:#7a6a58;--wall:#f1e7d3;--paper:#fffaf0;--line:#e0d2b8;
---walnut:#5d4028;--walnut-deep:#46301e;--brass:#a87c2a;--brass-bright:#c99b3f;
---red:#a83226;--green:#3f6b4a;--green-soft:#dde8d8;--amber:#8a6414;--amber-soft:#f4e7c8;
---serif:Georgia,"Iowan Old Style","Times New Roman",serif;
---sans:system-ui,-apple-system,"Segoe UI",sans-serif;
---mono:ui-monospace,"SF Mono",Menlo,monospace}
+/* Hallmark · custom · Keys Back: hotel key wall (Pinterest refs keys-back-1/2, editorial-1) · walnut panel, brass oval tags on hooks, Cormorant Garamond + Space Grotesk */
+/* critique: wall is the interface; tags hang, never sit in cards; one big key, sparse type */
+:root{
+--walnut:#4a3018;--walnut-deep:#33200f;--walnut-dark:#241608;--hole:#1c1006;
+--brass:#c39a45;--brass-bright:#dcb45e;--brass-light:#eed49a;--brass-dark:#8a6414;
+--brass-dull:#9a7c46;--engrave:#3a270e;
+--cream:#f4e8cf;--cream-dim:#d8c49a;--paper:#fbf3df;--paper-line:#d9c08a;
+--ink:#2e2118;--muted:#6b5942;--red:#a83226;--red-deep:#7a2a1e;--green:#3f6b4a;
+--shadow:rgba(12,6,2,.55);--shadow-soft:rgba(12,6,2,.35);
+--serif:"Cormorant Garamond",Georgia,serif;
+--sans:"Space Grotesk",system-ui,sans-serif}
 *{box-sizing:border-box}
-body{margin:0;font-family:var(--sans);background:var(--wall);color:var(--ink);
+html,body{overflow-x:clip}
+body{margin:0;font-family:var(--sans);color:var(--cream);
+background-color:var(--walnut);
+background-image:
+radial-gradient(circle,var(--hole) 9px,transparent 10px),
+radial-gradient(circle,var(--hole) 9px,transparent 10px),
+repeating-linear-gradient(90deg,transparent 0 218px,var(--walnut-deep) 218px 220px);
+background-size:440px 240px,440px 240px,100% 100%;
+background-position:30px 110px,250px 230px,0 0;
 -webkit-font-smoothing:antialiased}
-main{max-width:680px;margin:0 auto;padding:16px 16px 40px;display:grid;gap:20px}
-main>*{min-width:0;animation:rise .45s cubic-bezier(.22,1,.36,1) both}
-main>*:nth-child(3){animation-delay:.04s}main>*:nth-child(4){animation-delay:.08s}
-main>*:nth-child(5){animation-delay:.12s}main>*:nth-child(6){animation-delay:.16s}
-@keyframes rise{from{opacity:.25;transform:translateY(10px)}to{opacity:1;transform:none}}
-@view-transition{navigation:auto}
-:focus-visible{outline:3px solid var(--brass-bright);outline-offset:2px;border-radius:6px}
-/* --- door plate header --- */
-.topbar{display:flex;align-items:center;gap:12px}
-.house-mark{width:50px;height:50px;border-radius:50%;flex:none;display:grid;place-items:center;
-background:var(--walnut);border:3px solid var(--brass);
-box-shadow:inset 0 0 0 2px var(--walnut-deep),0 2px 6px rgba(70,48,30,.35)}
-.house-mark svg{width:26px;height:26px;stroke:#f3e5c3;fill:none;stroke-width:1.8;
-stroke-linecap:round;stroke-linejoin:round}
-.topbar .where{font-size:12.5px;color:var(--muted);margin:0;max-width:11em}
-.topbar h1{margin:0;font-family:var(--serif);font-size:21px;letter-spacing:2.5px;font-weight:700}
-.topbar .today{margin-left:auto;text-align:right;font-size:12px;color:var(--muted);
-line-height:1.45;font-family:var(--mono);white-space:nowrap;flex:none}
-.topbar .today b{color:var(--ink)}
-/* --- nav: small brass plaques on the wall --- */
-nav.pages{display:flex;gap:7px;flex-wrap:nowrap;overflow-x:auto;padding:2px 2px 6px;
-scrollbar-width:none;-webkit-overflow-scrolling:touch}
-nav.pages::-webkit-scrollbar{display:none}
-nav.pages a{flex:none;display:inline-flex;align-items:center;min-height:44px;
-text-decoration:none;color:var(--walnut-deep);font-weight:700;font-size:14px;
-padding:9px 15px;border-radius:8px;border:1.5px solid #c8ab72;background:#f7ecd2;
-box-shadow:0 2px 0 #c8ab72;transition:transform .16s ease,box-shadow .16s ease,background .16s ease}
-nav.pages a:hover{transform:translateY(-2px);box-shadow:0 4px 0 #c8ab72}
-nav.pages a:active{transform:translateY(1px) scale(.98);box-shadow:0 1px 0 #c8ab72}
-nav.pages a.active{background:var(--walnut);border-color:var(--walnut-deep);
-color:#f7ecd2;box-shadow:0 2px 0 var(--walnut-deep)}
-nav.pages a.cross{background:transparent;border-style:dashed}
-/* --- the problem, first --- */
-.greeting h2{font-family:var(--serif);font-size:clamp(28px,7vw,38px);line-height:1.14;
-margin:4px 0 10px;letter-spacing:-.3px;font-weight:700;max-width:15em}
-.greeting h2 em{font-style:normal;color:var(--red)}
-.greeting p{margin:0;font-size:16px;line-height:1.55;color:#57452f;max-width:36em}
-.greeting p b{color:var(--ink)}
-.cta-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
-.cta-row a{display:inline-flex;align-items:center;gap:8px;min-height:52px;
-text-decoration:none;font-weight:800;font-size:16px;border-radius:12px;padding:13px 20px;
-background:var(--brass);color:#fffaf0;border:1.5px solid #8a6414;
-box-shadow:0 3px 0 #8a6414;transition:transform .16s ease,box-shadow .16s ease}
-.cta-row a svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:2;
-stroke-linecap:round;stroke-linejoin:round}
-.cta-row a.alt{background:var(--paper);color:var(--walnut-deep);border-color:#c8ab72;
-box-shadow:0 3px 0 #c8ab72}
-.cta-row a:hover{transform:translateY(-2px)}
-.cta-row a:active{transform:translateY(1px) scale(.98);box-shadow:0 1px 0 #8a6414}
-.page-head h2{font-family:var(--serif);font-size:clamp(26px,6vw,34px);line-height:1.15;
-margin:2px 0 8px}
-.page-head p{margin:0;font-size:15.5px;line-height:1.55;color:#57452f;max-width:36em}
-.banner{border-radius:14px;padding:13px 16px;font-size:13.5px;line-height:1.55;
-background:#f7ecd2;border:1.5px dashed #c8ab72;color:#5c4a18}
-.banner.real{background:var(--green-soft);border:1.5px solid #b9cdb2;color:#2c4a34}
-.banner.error{background:#fbeee8;border:1.5px solid #e3b7ac;color:#7a2a1e}
-.banner button{margin-left:8px;min-height:36px;padding:6px 14px}
-section>h2,.sec-head h2{font-family:var(--serif);font-size:21px;margin:0}
-.sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:12px}
-.sec-head .meta,.meta{font-size:12.5px;color:var(--muted);line-height:1.5}
-.card{background:var(--paper);border:1.5px solid var(--line);border-radius:18px;
-padding:20px;box-shadow:0 3px 12px rgba(70,48,30,.08)}
-.card h2{font-family:var(--serif);font-size:21px;margin:0 0 4px}
-.card .sub{margin:0 0 14px;font-size:14px;color:#6b5942;line-height:1.55}
-/* --- KEY BACK stamp moment --- */
-.hero{display:none;border-radius:18px;padding:28px 18px 22px;background:#fbeee8;
-border:2px solid #eec9ba;text-align:center}
+main{max-width:1240px;margin:0 auto;padding:22px 36px 56px;display:grid;gap:26px;
+grid-template-columns:minmax(0,1fr)}
+main>*{min-width:0}
+:focus-visible{outline:3px solid var(--brass-bright);outline-offset:3px}
+a{color:var(--brass-light)}
+/* header: plain type on the panel */
+.topbar{display:flex;align-items:baseline;gap:18px;border-bottom:1px solid var(--brass-dark);
+padding-bottom:14px}
+.house-mark{display:none}
+.topbar .where{font-size:13px;color:var(--cream-dim);margin:0;order:2}
+.topbar h1{margin:0;font-family:var(--serif);font-size:34px;font-weight:600;
+letter-spacing:.01em;line-height:1;color:var(--cream)}
+.topbar .today{margin-left:auto;text-align:right;font-size:13px;color:var(--cream-dim);
+line-height:1.5;white-space:nowrap}
+.topbar .today b{color:var(--cream);font-weight:500}
+nav.pages{display:flex;gap:28px;flex-wrap:wrap;align-items:baseline}
+nav.pages a{color:var(--cream-dim);text-decoration:none;font-size:15px;padding:6px 0;
+border-bottom:2px solid transparent;transition:color .15s ease,border-color .15s ease}
+nav.pages a:hover{color:var(--cream)}
+nav.pages a.active{color:var(--cream);border-bottom-color:var(--brass-bright)}
+nav.pages a.cross{margin-left:auto;color:var(--brass-light)}
+/* hero: sparse Swiss type, one big key, negative space (ref 2) */
+.greeting{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);
+gap:40px;align-items:center;min-height:430px}
+.greeting h2{font-family:var(--serif);font-size:66px;line-height:1.02;font-weight:600;
+margin:0 0 18px;max-width:11em;color:var(--cream);overflow-wrap:break-word}
+.greeting h2 em{font-style:normal;color:var(--cream)}
+.greeting p{margin:0;font-size:17px;line-height:1.6;color:var(--cream-dim);max-width:34em}
+.greeting p b{color:var(--cream);font-weight:500}
+.cta-row{display:flex;gap:14px;flex-wrap:wrap;margin-top:26px}
+.cta-row a{display:inline-flex;align-items:center;min-height:52px;text-decoration:none;
+font-weight:500;font-size:16px;padding:13px 24px;background:var(--brass);
+color:var(--engrave);transition:transform .15s ease,background .15s ease}
+.cta-row a svg{display:none}
+.cta-row a.alt{background:transparent;color:var(--cream);
+box-shadow:inset 0 0 0 1.5px var(--cream-dim)}
+.cta-row a:hover{background:var(--brass-bright)}
+.cta-row a.alt:hover{background:transparent;color:var(--brass-light);
+box-shadow:inset 0 0 0 1.5px var(--brass-bright)}
+.cta-row a:active{transform:translateY(1px)}
+.hero-key{display:grid;place-items:center;padding:30px 0}
+.hero-key svg{width:min(300px,70vw);height:auto;filter:drop-shadow(18px 24px 18px var(--shadow-soft))}
+.page-head h2{font-family:var(--serif);font-size:52px;line-height:1.05;font-weight:600;
+margin:10px 0 12px;color:var(--cream)}
+.page-head p{margin:0;font-size:16.5px;line-height:1.6;color:var(--cream-dim);max-width:38em}
+.page-head:empty{display:none}
+.banner{border-left:3px solid var(--brass);padding:6px 0 6px 16px;font-size:14px;
+line-height:1.6;color:var(--cream-dim);max-width:72ch}
+.banner b{color:var(--cream);font-weight:500}
+.banner.error{border-left-color:var(--red)}
+.banner button{margin-left:8px;min-height:38px;padding:6px 14px}
+section>h2,.sec-head h2{font-family:var(--serif);font-size:30px;font-weight:600;margin:0;
+color:var(--cream)}
+.sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;
+border-top:1px solid var(--brass-dark);padding-top:22px;margin-bottom:8px}
+.sec-head .meta,.meta{font-size:13px;color:var(--cream-dim);line-height:1.55}
+.card{background:var(--paper);color:var(--ink);border-radius:4px;padding:26px;
+box-shadow:0 14px 30px var(--shadow-soft)}
+.card h2{font-family:var(--serif);font-size:30px;font-weight:600;margin:0 0 6px;color:var(--ink)}
+.card .sub{margin:0 0 16px;font-size:15px;color:var(--muted);line-height:1.6;max-width:62ch}
+.card .meta{color:var(--muted)}
+/* KEY BACK stamp moment */
+.hero{display:none;background:var(--paper);color:var(--ink);border-radius:4px;
+padding:30px 22px;text-align:center;box-shadow:0 14px 30px var(--shadow-soft)}
 .hero.show{display:block}
 .hero .bigstamp{display:inline-block;border:4px solid var(--red);color:var(--red);
-font-weight:900;letter-spacing:3px;padding:5px 18px;border-radius:8px;
-font-size:clamp(26px,7vw,34px);transform:rotate(-3deg);
-animation:slam .45s cubic-bezier(.22,1,.36,1);background:rgba(255,250,240,.65)}
-.hero p{margin:14px 0 0;font-size:16px;line-height:1.55}
-.hero+.hero{margin-top:10px}
-@keyframes slam{0%{transform:rotate(-3deg) scale(2.2);opacity:0}
+font-weight:700;padding:6px 20px;font-size:34px;transform:rotate(-3deg);
+animation:slam .45s cubic-bezier(.22,1,.36,1)}
+.hero p{margin:16px auto 0;font-size:16px;line-height:1.6;max-width:52ch}
+.hero .meta{color:var(--muted)}
+@keyframes slam{0%{transform:rotate(-3deg) scale(2.1);opacity:0}
 60%{transform:rotate(-3deg) scale(.94);opacity:1}100%{transform:rotate(-3deg) scale(1)}}
-/* --- the pegboard by the front door --- */
-.board-panel{background:var(--walnut);border:3px solid var(--walnut-deep);border-radius:20px;
-padding:20px 16px 18px;box-shadow:inset 0 2px 0 rgba(247,236,210,.25),0 8px 24px rgba(70,48,30,.3);
-background-image:radial-gradient(circle,#3d2817 2.6px,transparent 3.1px);
-background-size:26px 26px;background-position:13px 13px}
-.board-panel .sec-head h2{color:#f7ecd2}
-.board-panel .sec-head .meta{color:#d8c49a;font-family:var(--mono);white-space:nowrap;padding-top:6px}
-.hooks{display:grid;gap:16px}
-@media(min-width:560px){.hooks{grid-template-columns:1fr 1fr}}
-/* a brass key tag hanging on its hook */
-.key{position:relative;background:#fdf6e3;border:1.5px solid #d9c08a;border-radius:14px;
-padding:26px 16px 16px;box-shadow:0 5px 12px rgba(40,26,14,.35);
-transform:rotate(var(--tilt,-.8deg));transform-origin:50% 0;
-transition:transform .25s cubic-bezier(.22,1,.36,1),box-shadow .25s ease}
-.key:nth-child(even){--tilt:.9deg}
-.key:hover{transform:rotate(0deg) translateY(-2px);box-shadow:0 9px 18px rgba(40,26,14,.4)}
-.key::before{content:"";position:absolute;top:9px;left:50%;margin-left:-8px;width:16px;height:16px;
-border-radius:50%;background:var(--walnut);border:3px solid var(--brass-bright);
-box-shadow:inset 0 1px 3px rgba(0,0,0,.6)}
-.key::after{content:"";position:absolute;top:-9px;left:50%;margin-left:-1.5px;width:3px;height:20px;
-background:#c8ab72;border-radius:2px}
-.key.expired,.key.revoked{background:#efe6d2;color:#6b5942}
-.key .top{display:flex;align-items:center;gap:11px}
-.key .avatar{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;
-font-weight:800;font-size:14px;color:#4a3220;flex:none;border:2px solid #d9c08a}
-.key b{font-size:17px;font-family:var(--serif)}
-.key .who{flex:1;min-width:0}
-.key .who .meta{display:block}
-.pill{font-size:10.5px;font-weight:900;letter-spacing:.6px;padding:5px 10px;
-border-radius:99px;white-space:nowrap}
-.active-p{background:var(--green);color:#f2f7ee}
-.scheduled-p{background:var(--amber-soft);color:var(--amber)}
-.expired-p,.revoked-p{background:#ddd2ba;color:#6b5942}
-.countdown{font-family:var(--serif);font-size:20px;font-weight:700;margin:12px 0 2px;
-color:var(--walnut-deep)}
-.countdown span{display:block;font-family:var(--mono);font-size:12px;font-weight:400;
-color:var(--muted);margin-top:2px}
-.countdown.urgent{color:var(--red)}
-.rooms{font-size:13.5px;margin-top:10px;line-height:1.6}
-.room-tags{display:flex;flex-wrap:wrap;gap:6px;margin:5px 0 4px}
-.room-tags span{background:#f1e7d3;border:1px solid #e0d2b8;border-radius:99px;
-padding:4px 11px;font-size:12.5px;font-weight:600}
-.key .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}
-.stamp{display:inline-block;border:2.5px solid var(--red);color:var(--red);font-weight:900;
-letter-spacing:1.5px;padding:3px 10px;border-radius:5px;transform:rotate(-3deg);font-size:13px;
+/* the wall of hooks: brass oval tags hanging in rows (ref 1) */
+.board-panel{background:transparent}
+.hooks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:64px 34px;
+padding:58px 6px 18px}
+.key{position:relative;text-align:center;background:var(--brass);color:var(--engrave);
+border-radius:50% 50% 50% 50%/16% 16% 16% 16%;
+padding:58px 30px 46px;min-height:430px;display:flex;flex-direction:column;
+box-shadow:inset 0 0 0 2px var(--brass-dark),inset 0 0 0 9px var(--brass),
+inset 0 0 0 10.5px var(--brass-dark),14px 22px 24px var(--shadow-soft);
+transform:rotate(var(--tilt,-1.1deg));transform-origin:50% -44px;
+transition:transform .3s cubic-bezier(.22,1,.36,1)}
+.key:nth-child(even){--tilt:1.2deg}
+.key:hover{transform:rotate(0deg)}
+/* the hook peg sticking out of the panel */
+.key::before{content:"";position:absolute;top:-46px;left:50%;width:78px;height:11px;
+margin-left:-14px;border-radius:6px;background:var(--brass-bright);
+box-shadow:0 5px 7px var(--shadow-soft),inset 0 -3px 0 var(--brass-dark)}
+.key::after{content:"";position:absolute;top:-52px;left:calc(50% + 52px);width:21px;height:21px;
+border-radius:50%;background:var(--brass-light);
+box-shadow:inset 0 -4px 0 var(--brass-dark),0 5px 7px var(--shadow-soft)}
+.key .ring{position:absolute;top:-34px;left:50%;margin-left:-17px;width:34px;height:44px;
+border:5px solid var(--brass-light);border-radius:50%;
+box-shadow:0 3px 5px var(--shadow-soft)}
+.key .tagno{font-size:13px;color:var(--engrave);margin:0 0 4px}
+.key .top{display:block}
+.key .avatar{display:none}
+.key b{font-family:var(--serif);font-size:31px;font-weight:600;line-height:1.05;
+display:block;text-shadow:0 1px 0 var(--brass-light)}
+.key .who .meta{display:block;color:var(--engrave);font-size:14px;margin-top:3px}
+.pill{display:block;font-size:13.5px;font-weight:500;margin-top:10px;color:var(--engrave)}
+.countdown{font-family:var(--serif);font-size:25px;font-weight:600;margin:14px 0 2px;
+line-height:1.15;text-shadow:0 1px 0 var(--brass-light)}
+.countdown span{display:block;font-family:var(--sans);font-size:12.5px;font-weight:400;
+margin-top:5px;line-height:1.5}
+.countdown.urgent{color:var(--red-deep)}
+.rooms{font-size:13.5px;margin-top:14px;line-height:1.65}
+.room-tags{display:block}
+.room-tags span{display:inline}
+.room-tags span+span::before{content:" · "}
+.key .meta{color:var(--engrave);font-size:12.5px}
+.key.expired,.key.revoked{background:var(--brass-dull);
+box-shadow:inset 0 0 0 2px var(--brass-dark),inset 0 0 0 9px var(--brass-dull),
+inset 0 0 0 10.5px var(--brass-dark),14px 22px 24px var(--shadow-soft)}
+.key .actions{display:grid;gap:9px;margin-top:auto;padding-top:18px;justify-items:center}
+.stamp{display:inline-block;border:2.5px solid var(--red);color:var(--red);font-weight:700;
+padding:3px 12px;transform:rotate(-3deg);font-size:14px;margin-top:12px;
 animation:stampin .4s cubic-bezier(.22,1,.36,1)}
 @keyframes stampin{0%{transform:rotate(-3deg) scale(1.9);opacity:0}
 100%{transform:rotate(-3deg) scale(1);opacity:1}}
-.board-empty{color:#f7ecd2;text-align:center;padding:26px 16px;font-size:15px;line-height:1.6}
-.board-empty a{color:#f3e5c3;font-weight:800}
-.skeleton{border-radius:14px;padding:26px 16px;background:rgba(253,246,227,.25);
-color:#f7ecd2;text-align:center;font-size:14px;animation:pulse 1.2s ease-in-out infinite alternate}
-@keyframes pulse{from{opacity:.55}to{opacity:1}}
-/* --- glance strip: three brass counters --- */
-.glance{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.stat{background:var(--paper);border:1.5px solid var(--line);border-bottom:4px solid var(--brass);
-border-radius:14px;padding:13px 14px 11px;min-height:84px;display:flex;
-flex-direction:column;justify-content:space-between}
-.stat .n{font-family:var(--serif);font-size:28px;font-weight:700;line-height:1}
-.stat .t{font-size:12.5px;line-height:1.4;color:#6b5942;margin-top:6px}
-.stat.day .n{font-size:18px;padding-top:6px;font-family:var(--mono)}
-/* --- rooms as labelled hooks --- */
-.room-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-
-.room-tile{position:relative;background:#fdf6e3;border:1.5px solid #d9c08a;border-radius:14px;
-padding:24px 13px 13px;min-height:118px;display:flex;flex-direction:column;
-justify-content:space-between;gap:10px;box-shadow:0 5px 12px rgba(40,26,14,.35)}
-.room-tile::before{content:"";position:absolute;top:8px;left:50%;margin-left:-6px;width:12px;
-height:12px;border-radius:50%;background:var(--walnut);border:2.5px solid var(--brass-bright)}
-.room-tile .ricon{width:42px;height:42px;border-radius:50%;background:#f1e7d3;
-border:1.5px solid #e0d2b8;display:grid;place-items:center}
-.room-tile svg{width:23px;height:23px;stroke:#5d4028;fill:none;stroke-width:1.7;
+.board-empty{grid-column:1/-1;color:var(--cream-dim);text-align:center;
+padding:40px 16px;font-size:16px;line-height:1.7}
+.skeleton{border:2px solid var(--brass-dark);border-radius:50%/11%;color:var(--cream-dim);
+text-align:center;padding:70px 30px;font-size:14px;min-height:300px;display:grid;
+place-items:center;animation:pulse 1.2s ease-in-out infinite alternate}
+@keyframes pulse{from{opacity:.5}to{opacity:1}}
+/* glance: plain numbers on the panel, no cards */
+.glance{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;
+border-top:1px solid var(--brass-dark);border-bottom:1px solid var(--brass-dark);
+padding:20px 0}
+.stat{display:flex;align-items:baseline;gap:14px}
+.stat .n{font-family:var(--serif);font-size:46px;font-weight:600;line-height:1;color:var(--cream)}
+.stat.day .n{font-size:32px}
+.stat .t{font-size:13.5px;line-height:1.45;color:var(--cream-dim)}
+/* rooms: smaller oval tags on the same wall */
+.room-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:58px 30px;
+padding:52px 6px 10px}
+.room-tile{position:relative;text-align:center;width:min(216px,100%);margin:0 auto;background:var(--brass);color:var(--engrave);
+border-radius:50% 50% 50% 50%/20% 20% 20% 20%;padding:52px 24px 42px;min-height:308px;
+display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+box-shadow:inset 0 0 0 2px var(--brass-dark),inset 0 0 0 8px var(--brass),
+inset 0 0 0 9.5px var(--brass-dark),12px 18px 20px var(--shadow-soft);
+transform:rotate(var(--tilt,-1deg));transform-origin:50% -40px}
+.room-tile:nth-child(even){--tilt:1.1deg}
+.room-tile::before{content:"";position:absolute;top:-42px;left:50%;width:66px;height:10px;
+margin-left:-12px;border-radius:5px;background:var(--brass-bright);
+box-shadow:0 5px 7px var(--shadow-soft),inset 0 -3px 0 var(--brass-dark)}
+.room-tile::after{content:"";position:absolute;top:-47px;left:calc(50% + 44px);width:19px;
+height:19px;border-radius:50%;background:var(--brass-light);
+box-shadow:inset 0 -4px 0 var(--brass-dark),0 5px 7px var(--shadow-soft)}
+.room-tile .ring{position:absolute;top:-30px;left:50%;margin-left:-15px;width:30px;height:38px;
+border:4.5px solid var(--brass-light);border-radius:50%}
+.room-tile .ricon{display:grid;place-items:center}
+.room-tile svg{width:34px;height:34px;stroke:var(--engrave);fill:none;stroke-width:1.6;
 stroke-linecap:round;stroke-linejoin:round}
-.room-tile b{font-size:16px;display:block;line-height:1.25;font-family:var(--serif)}
-.room-tile .rstate{font-size:12.5px;color:#6b5942;line-height:1.45;display:block;margin-top:3px}
-.room-tile .rstate b{display:inline;font-size:12.5px;color:var(--green);font-family:var(--sans)}
-.locked{margin-top:16px;border:2px dashed #c8ab72;border-radius:14px;padding:16px;
-background:rgba(253,246,227,.08)}
-.locked h3{margin:0 0 10px;font-size:15px;color:#f7ecd2;font-family:var(--serif)}
-.locked ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.locked li{display:flex;align-items:center;gap:9px;font-size:13.5px;color:#e8d9b8}
-.locked svg{width:16px;height:16px;stroke:#d8c49a;fill:none;stroke-width:1.8;
-stroke-linecap:round;flex:none}
-.locked li .meta{color:#c9b183}
-.locked li span:last-child{margin-left:auto;font-size:11px;font-weight:900;letter-spacing:.8px;
-color:#f3e5c3;border:1.5px solid #c8ab72;padding:3px 8px;border-radius:5px;transform:rotate(-2deg)}
-.locked .meta{color:#c9b183}
-/* --- forms: paper on the hall table --- */
-button{font:inherit;min-height:48px;border-radius:12px;border:1.5px solid #c8ab72;
-background:var(--paper);padding:11px 18px;cursor:pointer;color:var(--ink);font-weight:650;
-box-shadow:0 2px 0 #c8ab72;transition:transform .15s ease,box-shadow .15s ease,opacity .15s ease}
-button:hover:not(:disabled){transform:translateY(-1px)}
-button:active:not(:disabled){transform:translateY(1px) scale(.98);box-shadow:0 1px 0 #c8ab72}
-button:disabled{opacity:.6;cursor:wait}
-button.primary{background:var(--walnut);border-color:var(--walnut-deep);color:#f7ecd2;
-font-weight:800;padding:13px 20px;box-shadow:0 3px 0 var(--walnut-deep)}
-button.takeback{min-height:46px;padding:9px 15px;font-size:13.5px;color:var(--red);
-border-color:#e3b7ac;background:#fdf3ef;font-weight:800;box-shadow:0 2px 0 #e3b7ac}
-button.askas{min-height:46px;padding:9px 15px;font-size:13.5px}
+.room-tile b{font-family:var(--serif);font-size:25px;font-weight:600;display:block;
+line-height:1.1;text-shadow:0 1px 0 var(--brass-light)}
+.room-tile .rstate{font-size:13px;line-height:1.55;display:block;margin-top:4px}
+.room-tile .rstate b{font-family:var(--sans);font-size:13px;font-weight:700;display:inline}
+.locked{margin-top:44px;border-top:1px solid var(--brass-dark);padding-top:22px}
+.locked h3{margin:0 0 14px;font-family:var(--serif);font-size:26px;font-weight:600;
+color:var(--cream)}
+.locked ul{list-style:none;margin:0;padding:0;display:grid;
+grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 30px}
+.locked li{display:flex;align-items:baseline;gap:10px;font-size:15px;color:var(--cream);
+border-bottom:1px solid var(--brass-dark);padding-bottom:12px;flex-wrap:wrap}
+.locked svg{width:16px;height:16px;stroke:var(--brass-light);fill:none;stroke-width:1.8;
+stroke-linecap:round;flex:none;align-self:center}
+.locked li .meta{color:var(--cream-dim)}
+.locked li span:last-child{margin-left:auto;font-size:13px;color:var(--brass-light)}
+.locked .meta{color:var(--cream-dim)}
+/* forms: a cream sheet, flat */
+button{font:inherit;min-height:48px;border:1.5px solid var(--paper-line);
+background:var(--paper);padding:11px 18px;cursor:pointer;color:var(--ink);font-weight:500;
+transition:transform .15s ease,background .15s ease,opacity .15s ease}
+button:hover:not(:disabled){background:var(--cream)}
+button:active:not(:disabled){transform:translateY(1px)}
+button:disabled{opacity:.55;cursor:wait}
+button.primary{background:var(--walnut);border-color:var(--walnut);color:var(--cream);
+padding:13px 22px}
+button.primary:hover:not(:disabled){background:var(--walnut-deep)}
+button.takeback,button.askas{min-height:44px;padding:9px 16px;font-size:13.5px;
+background:var(--walnut-deep);border-color:var(--walnut-deep);color:var(--cream);width:100%;
+max-width:192px}
+button.takeback{background:transparent;border-color:var(--red-deep);color:var(--red-deep)}
+button.takeback:hover:not(:disabled){background:var(--paper)}
+button.askas:hover:not(:disabled){background:var(--walnut-dark)}
 button .spin{display:inline-block;width:14px;height:14px;margin-right:8px;vertical-align:-2px;
 border:2.5px solid currentColor;border-top-color:transparent;border-radius:50%;
 animation:spin .7s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 select,input,textarea{font:inherit;min-height:50px;padding:12px 14px;
-border:1.5px solid var(--line);border-radius:12px;background:#fff;width:100%;color:var(--ink)}
-label{font-size:13.5px;font-weight:700;display:grid;gap:6px}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-form{display:grid;gap:15px}
-.pick-label{font-size:13.5px;font-weight:700;margin:0}
-.checks{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-@media(max-width:420px){.checks{grid-template-columns:1fr}}
-.checks label.room-pick{position:relative;background:#fdf6e3;border:2px solid #e0d2b8;
-border-radius:14px;padding:24px 15px 14px;min-height:118px;display:flex;
-flex-direction:column;justify-content:space-between;gap:10px;cursor:pointer;font-weight:400;
-transition:transform .16s ease,border-color .16s ease,opacity .16s ease}
-.checks label.room-pick::before{content:"";position:absolute;top:8px;left:50%;margin-left:-6px;
-width:12px;height:12px;border-radius:50%;background:var(--wall);border:2.5px solid #c8ab72}
-.checks label.room-pick:has(input:checked){border-color:var(--brass);
-box-shadow:0 4px 10px rgba(70,48,30,.18)}
-.checks label.room-pick:not(:has(input:checked)){opacity:.6}
+border:1.5px solid var(--paper-line);border-radius:2px;background:var(--paper);
+width:100%;color:var(--ink)}
+label{font-size:14px;font-weight:500;display:grid;gap:7px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+form{display:grid;gap:18px}
+.pick-label{font-size:14px;font-weight:500;margin:0}
+.pick-label .meta{color:var(--muted)}
+/* lend room picker: oval tags, bright when on the key */
+.checks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:52px 26px;
+padding:46px 4px 6px}
+.checks label.room-pick{position:relative;text-align:center;width:min(216px,100%);margin:0 auto;background:var(--walnut);
+color:var(--cream-dim);border-radius:50% 50% 50% 50%/20% 20% 20% 20%;
+padding:48px 22px 38px;min-height:288px;display:flex;flex-direction:column;
+align-items:center;justify-content:center;gap:7px;cursor:pointer;font-weight:400;
+box-shadow:inset 0 0 0 2px var(--brass-dark),10px 16px 18px var(--shadow-soft);
+transition:transform .2s ease,background .2s ease,color .2s ease}
+.checks label.room-pick::before{content:"";position:absolute;top:-40px;left:50%;width:62px;
+height:10px;margin-left:-11px;border-radius:5px;background:var(--brass-bright);
+box-shadow:0 5px 7px var(--shadow-soft),inset 0 -3px 0 var(--brass-dark)}
+.checks label.room-pick::after{content:"";position:absolute;top:-45px;left:calc(50% + 41px);
+width:18px;height:18px;border-radius:50%;background:var(--brass-light);
+box-shadow:inset 0 -4px 0 var(--brass-dark),0 5px 7px var(--shadow-soft)}
+.checks label.room-pick:has(input:checked){background:var(--brass);color:var(--engrave);
+box-shadow:inset 0 0 0 2px var(--brass-dark),inset 0 0 0 8px var(--brass),
+inset 0 0 0 9.5px var(--brass-dark),10px 16px 18px var(--shadow-soft)}
 .checks label.room-pick:active{transform:scale(.98)}
 .checks label.room-pick input{position:absolute;opacity:0;width:1px;height:1px;min-height:0}
-.checks .tick{position:absolute;top:12px;right:12px;width:26px;height:26px;border-radius:50%;
-border:2px solid rgba(93,64,40,.35);display:grid;place-items:center;background:transparent}
-.checks .tick svg{width:13px;height:13px;stroke:#fffaf0;fill:none;stroke-width:3;
-stroke-linecap:round;stroke-linejoin:round;opacity:0}
-.checks label.room-pick:has(input:checked) .tick{background:var(--brass);border-color:var(--brass)}
-.checks label.room-pick:has(input:checked) .tick svg{opacity:1}
-.checks .onoff{font-size:12px;font-weight:800;color:#6b5942}
-.askrow{display:grid;grid-template-columns:1fr auto;gap:9px}
-#answer{font-size:15.5px;line-height:1.6;background:#f7ecd2;border:1.5px solid var(--line);
-border-radius:14px;padding:15px 17px;min-height:56px}
-#answer.refused{background:#fbeee8;border-color:#e3b7ac}
-.clock{display:grid;grid-template-columns:1fr auto auto;gap:9px;align-items:center}
+.checks label.room-pick:has(input:focus-visible){outline:3px solid var(--brass-bright);
+outline-offset:3px}
+.checks .tick{display:none}
+.checks .ricon{display:grid;place-items:center}
+.checks .ricon svg{width:32px;height:32px;stroke:currentColor;fill:none;stroke-width:1.6;
+stroke-linecap:round;stroke-linejoin:round}
+.checks label.room-pick b{font-family:var(--serif);font-size:24px;font-weight:600;
+display:block;line-height:1.1}
+.checks label.room-pick .meta{color:inherit;font-size:12.5px}
+.checks .onoff{font-size:13px;font-weight:500}
+.authbox label{max-width:440px}
+.askrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
+#answer{font-size:15.5px;line-height:1.65;border-left:3px solid var(--brass);
+padding:6px 0 6px 16px;min-height:52px}
+#answer.refused{border-left-color:var(--red)}
+.clock{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center}
+.clock .meta{color:var(--muted)}
 #msg{font-size:14px;line-height:1.5;min-height:20px;margin:0}
 a.btn{display:inline-flex;align-items:center;min-height:50px;background:var(--walnut);
-color:#f7ecd2;padding:12px 19px;border-radius:12px;text-decoration:none;font-weight:800}
-/* --- house notebook: ruled ledger --- */
-.audit div{position:relative;padding:11px 0 11px 26px;font-size:14px;line-height:1.55;
-border-bottom:1px solid #eadfc6}
-.audit div::before{content:"";position:absolute;left:5px;top:17px;width:9px;height:9px;
-border-radius:50%;background:var(--brass)}
+color:var(--cream);padding:12px 20px;text-decoration:none;font-weight:500}
+/* notebook ledger on the cream sheet */
+.audit div{padding:12px 0;font-size:14.5px;line-height:1.6;
+border-bottom:1px solid var(--paper-line)}
 .audit div:last-child{border-bottom:0}
-/* --- Rosa's fee note, pinned by the door --- */
-.haggle{position:relative;background:#fdf6e3;border-color:#d9c08a;transform:rotate(-.4deg)}
-.haggle::before{content:"";position:absolute;top:-9px;left:50%;margin-left:-9px;width:18px;
-height:18px;border-radius:50%;background:var(--red);border:2.5px solid #7a2a1e;
-box-shadow:0 3px 5px rgba(40,26,14,.4)}
-.haggle .price-row{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:6px 0 10px}
-.haggle .price{font-family:var(--serif);font-size:46px;font-weight:700;letter-spacing:-.5px;
-display:inline-block;color:var(--walnut-deep)}
-.haggle .opened{font-size:13.5px;color:#6b5942;font-family:var(--mono)}
-.haggle .agreed{display:none;background:var(--green);color:#f2f7ee;border-radius:14px;
-padding:14px 17px;font-size:15.5px;line-height:1.5;margin-bottom:12px}
+.audit .meta{color:var(--muted)}
+/* Rosa's fee: cream sheet, price engraved big */
+.haggle{position:relative}
+.haggle .price-row{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;margin:8px 0 12px}
+.haggle .price{font-family:var(--serif);font-size:76px;font-weight:600;line-height:1;
+display:inline-block;color:var(--ink)}
+.haggle .opened{font-size:14px;color:var(--muted)}
+.haggle .pill{display:inline;margin:0;color:var(--muted);font-size:14px}
+.haggle .agreed{display:none;background:var(--green);color:var(--paper);border-radius:2px;
+padding:14px 17px;font-size:15.5px;line-height:1.55;margin-bottom:14px}
 .haggle .agreed.show{display:block}
-.haggle .agreed a{color:#f3e5c3}
-#haggle-reply{font-family:var(--serif);font-size:17px;line-height:1.6;background:var(--paper);
-border:1.5px solid var(--line);border-radius:14px;padding:15px 17px;min-height:56px}
-.haggle .row{display:grid;grid-template-columns:1fr auto;gap:9px;margin-top:10px}
-.haggle .btnrow{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
-.haggle .dealbtn{background:var(--red);border:2.5px solid #7a2a1e;color:#fff7f2;
-font-weight:900;letter-spacing:1px;padding:13px 22px;box-shadow:0 3px 0 #7a2a1e}
+.haggle .agreed a{color:var(--brass-light)}
+#haggle-reply{font-family:var(--serif);font-size:22px;line-height:1.5;
+border-left:3px solid var(--brass);padding:6px 0 6px 16px;min-height:52px}
+.haggle .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin-top:12px}
+.haggle .btnrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.haggle .dealbtn{background:var(--red);border:1.5px solid var(--red-deep);color:var(--paper);
+font-weight:700;padding:13px 24px}
+.haggle .dealbtn:hover:not(:disabled){background:var(--red-deep)}
 .haggle .dealbtn:disabled{opacity:.5}
-.haggle .micbtn{font-weight:800}
-.haggle .micbtn.recording{background:var(--red);color:#fff;border-color:#7a2a1e;
+.haggle .micbtn{font-weight:500}
+.haggle .micbtn.recording{background:var(--red);color:var(--paper);border-color:var(--red-deep);
 animation:pulse .7s ease-in-out infinite alternate}
-.haggle .fallback-tag{display:inline-block;background:#fff3d6;border:1.5px dashed #c9a94e;
-color:#6b5a26;font-size:11.5px;font-weight:800;padding:4px 10px;border-radius:99px}
-.agreed-strip{display:none;margin-top:10px;background:var(--green-soft);color:#2c4a34;
-border:1.5px solid #b9cdb2;border-radius:14px;padding:12px 16px;font-size:14.5px;line-height:1.5}
+.haggle .fallback-tag{display:inline-block;font-size:13px;font-weight:500;color:var(--muted);
+border-bottom:2px solid var(--brass);padding-bottom:2px}
+.haggle .meta{color:var(--muted)}
+.haggle a{color:var(--walnut)}
+.agreed-strip{display:none;margin-top:16px;color:var(--brass-light);font-size:15px;
+line-height:1.6}
 .agreed-strip.show{display:block}
-.patiencebar{height:12px;border-radius:99px;background:#e9dcb8;overflow:hidden;margin-top:10px}
-.patiencebar>div{height:100%;background:var(--green);border-radius:99px;
-transition:width .6s cubic-bezier(.22,1,.36,1)}
+.patiencebar{height:6px;background:var(--paper-line);margin-top:14px}
+.patiencebar>div{height:100%;background:var(--green);
+transition:transform .6s cubic-bezier(.22,1,.36,1);transform-origin:0 50%}
 .haggle .price.pop{animation:pricepop .45s cubic-bezier(.22,1,.36,1)}
-@keyframes pricepop{35%{transform:scale(1.13) rotate(-1.5deg);color:var(--red)}}
-footer{font-size:13px;color:var(--muted);line-height:1.65}
-footer a{color:var(--walnut)}
+@keyframes pricepop{35%{transform:scale(1.1) rotate(-1.5deg);color:var(--red)}}
+footer{font-size:13.5px;color:var(--cream-dim);line-height:1.7;max-width:82ch;
+border-top:1px solid var(--brass-dark);padding-top:20px}
+footer a{color:var(--brass-light)}
 footer button{padding:9px 14px;font-size:13px;margin-top:10px;min-height:44px}
 #toast{position:fixed;left:50%;bottom:18px;transform:translate(-50%,160%);visibility:hidden;
-max-width:min(92vw,520px);background:var(--walnut-deep);color:#f7ecd2;border:1.5px solid var(--brass);
-border-radius:14px;padding:14px 18px;font-size:14.5px;line-height:1.5;
-box-shadow:0 10px 30px rgba(40,26,14,.35);opacity:0;
-transition:transform .3s cubic-bezier(.22,1,.36,1),opacity .3s ease;z-index:50;pointer-events:none}
+max-width:min(92vw,520px);background:var(--paper);color:var(--ink);
+border-left:4px solid var(--brass);padding:14px 18px;font-size:14.5px;line-height:1.55;
+box-shadow:0 12px 30px var(--shadow);opacity:0;
+transition:transform .3s cubic-bezier(.22,1,.36,1),opacity .3s ease;z-index:50;
+pointer-events:none}
 #toast.show{transform:translate(-50%,0);opacity:1;visibility:visible}
-@media(max-width:520px){.grid2{grid-template-columns:1fr}
-.clock{grid-template-columns:1fr 1fr}.clock .meta{grid-column:1/-1}
-.askrow,.haggle .row{grid-template-columns:1fr}
-.askrow button,.haggle .row button{width:100%}}
-/* --- desktop + tablet: the board gets the whole wall ---
-   Phone keeps the single column above. From tablet up, main becomes a
-   12-column wall: problem + CTA + counters on the left, the walnut
-   pegboard with its brass tags on the right, rooms as a plate grid,
-   the notebook ledger in two ruled columns. */
-.page-head:empty{display:none}
-main{grid-template-columns:minmax(0,1fr)}
-@media(min-width:768px){
-main{max-width:980px;padding:24px 28px 48px;gap:22px;
-grid-template-columns:repeat(12,minmax(0,1fr))}
-main>*{grid-column:1/-1}
-.topbar{gap:14px}
-.house-mark{width:56px;height:56px}
-.topbar h1{font-size:24px}
-.topbar .where{max-width:none;font-size:13px}
-nav.pages{overflow:visible;flex-wrap:wrap;gap:8px}
-nav.pages a{padding:10px 18px;font-size:14.5px}
-.greeting h2{font-size:clamp(36px,4.6vw,44px);max-width:17em}
-.greeting p{font-size:16.5px}
-.page-head h2{font-size:38px}
-.page-head p{font-size:16px;max-width:42em}
-.board-panel{padding:24px 22px 22px}
-.sec-head h2{font-size:23px}
-.hooks{grid-template-columns:1fr 1fr;gap:18px}
-.room-grid{grid-template-columns:repeat(3,1fr);gap:16px}
-.locked ul{grid-template-columns:repeat(3,1fr);gap:10px 18px}
-.checks{grid-template-columns:repeat(3,1fr)}
-.card{padding:24px}
-.glance{gap:14px}
-.stat{padding:16px 18px 13px;min-height:92px}
-.stat .n{font-size:32px}
-#pincard-board{grid-column:1/8}
-.clock-card{grid-column:8/-1}
+/* tablet */
+@media(max-width:1020px){
+main{padding:20px 26px 48px}
+.greeting{grid-template-columns:minmax(0,1fr) minmax(0,.7fr);min-height:380px;gap:24px}
+.greeting h2{font-size:52px}
+.hooks{grid-template-columns:repeat(2,minmax(0,1fr));gap:60px 36px;padding-inline:26px}
+.room-grid{grid-template-columns:repeat(2,minmax(0,1fr));padding-inline:26px}
+.checks{grid-template-columns:repeat(2,minmax(0,1fr));padding-inline:26px}
+.locked ul{grid-template-columns:1fr}
+.page-head h2{font-size:44px}}
+/* phone */
+@media(max-width:640px){
+main{padding:16px 18px 44px;gap:22px}
+.topbar{flex-wrap:wrap;gap:6px 14px}
+.topbar h1{font-size:30px}
+.topbar .where{order:3;width:100%}
+.topbar .today{margin-left:auto}
+nav.pages{gap:18px}
+nav.pages a{font-size:14.5px}
+nav.pages a.cross{margin-left:0}
+.greeting{grid-template-columns:minmax(0,1fr);min-height:0;gap:8px;padding-top:8px}
+.greeting h2{font-size:41px}
+.greeting p{font-size:16px}
+.hero-key{padding:26px 0 6px}
+.hero-key svg{width:min(210px,58vw)}
+.page-head h2{font-size:40px}
+.hooks{grid-template-columns:minmax(0,1fr);gap:58px;padding:54px 18px 8px}
+.key{min-height:0;padding:54px 34px 42px}
+.room-grid{grid-template-columns:minmax(0,1fr);gap:54px;padding:50px 18px 6px}
+.checks{grid-template-columns:minmax(0,1fr);gap:50px;padding:44px 18px 4px}
+.glance{grid-template-columns:1fr;gap:12px}
+.stat .n{font-size:38px}
+.grid2{grid-template-columns:1fr}
 .clock{grid-template-columns:1fr 1fr}
 .clock .meta{grid-column:1/-1}
-.audit{display:grid;grid-template-columns:1fr 1fr;column-gap:44px;align-items:start}
-.haggle .price{font-size:54px}
-footer{max-width:82ch}
-}
-@media(min-width:1100px){
-main{max-width:1240px;padding:30px 36px 60px;gap:26px;grid-auto-flow:dense}
-.house-mark{width:60px;height:60px}
-.house-mark svg{width:30px;height:30px}
-.topbar h1{font-size:26px;letter-spacing:3px}
-.topbar .today{font-size:13px}
-nav.pages{gap:9px}
-nav.pages a{min-height:48px;padding:11px 20px;font-size:15px}
-nav.pages a.cross{margin-left:auto}
-/* board page: problem + CTA left rail, pegboard right */
-.greeting{grid-column:1/6;align-self:start;padding-top:16px}
-.greeting h2{font-size:52px;line-height:1.08;max-width:11em}
-.greeting p{font-size:17px;max-width:31em}
-.cta-row{margin-top:20px}
-.cta-row a{min-height:56px;padding:15px 24px;font-size:16.5px}
-.hero{grid-column:1/-1}
-#board{grid-column:6/-1;grid-row:span 2;padding:26px 24px 24px}
-.glance-wrap{grid-column:1/6;align-self:start}
-.glance{grid-template-columns:1fr;gap:12px}
-.stat{flex-direction:row;align-items:center;justify-content:flex-start;gap:16px;min-height:64px;padding:13px 18px}
-.key b{white-space:nowrap}
-.key .pill{font-size:10px;padding:5px 8px}
-.stat .t{margin-top:0;font-size:13.5px}
-.stat.day .n{padding-top:0}
-#pincard-board{grid-column:1/8}
-.clock-card{grid-column:8/-1}
-/* rooms page: hook plates across the board, agent card two-column */
-.page-rooms .room-grid{grid-template-columns:repeat(4,1fr);gap:18px}
-.room-tile{min-height:132px;padding:26px 16px 16px}
-.ask-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);
-column-gap:40px;align-items:start}
-.ask-card h2{grid-column:1;grid-row:1}
-.ask-card .sub{grid-column:1;grid-row:2}
-.ask-card label{grid-column:2;grid-row:1}
-.ask-card .askrow{grid-column:2;grid-row:2;margin-top:0!important}
-.ask-card #answer{grid-column:2;grid-row:3;margin-top:10px!important}
-/* lend page: room plates four across, form breathes */
-.page-lend .checks{grid-template-columns:repeat(4,1fr)}
-.lend-card form>button.primary{justify-self:start;padding:14px 30px}
-.authbox label{max-width:440px}
-/* haggle page: Rosa's note pinned centre-wall, wider */
-.haggle{grid-column:2/12;padding:30px 34px}
+.askrow,.haggle .row{grid-template-columns:1fr}
+.askrow button,.haggle .row button{width:100%}
+.card{padding:20px}
 .haggle .price{font-size:60px}
-.haggle #haggle-reply{font-size:18px}
-/* notebook page: the ruled ledger in two columns */
-.audit{column-gap:56px}
-.audit div{font-size:14.5px;padding:12px 0 12px 26px}
-.page-head{grid-column:1/10}
-}
-@media(prefers-reduced-motion:reduce){main>*,.hero .bigstamp,.haggle .price.pop,
-.stamp,.skeleton,.haggle .micbtn.recording{animation:none}*{transition:none!important}}
+.sec-head{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){
+.hero .bigstamp,.haggle .price.pop,.stamp,.skeleton,.haggle .micbtn.recording{animation:none}
+*{transition:none!important}}
 </style></head><body class="page-__PAGEKEY__">
 <main>
 <div class="topbar">
  <div class="house-mark" aria-hidden="true"><svg viewBox="0 0 24 24">
   <path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10v9h11v-9"/>
   <circle cx="12" cy="14" r="1.6"/><path d="M12 15.6V18"/></svg></div>
- <div><p class="where" id="housename">Your home</p><h1>KEYS BACK</h1></div>
+ <div><p class="where" id="housename">Your home</p><h1>Keys Back</h1></div>
  <div class="today" id="todaymeta"></div>
 </div>
 
@@ -1358,14 +1352,34 @@ column-gap:40px;align-items:start}
 <div class="page-head" id="pagehead">__PAGEHEAD__</div>
 <!--page:board-->
 <div class="greeting">
- <h2>The spare key you lent for the weekend <em>still works months later.</em></h2>
+ <div>
+ <h2>The spare key you lent for the weekend still works months later.</h2>
  <p>Keys Back lends it with an end date, for only the rooms they need —
  <b>and takes it back itself</b> when the time is up. Watch Maya's tag:
  her key comes back on its own.</p>
  <div class="cta-row">
-  <a href="/lend"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4.5"/><path d="M11.5 11.5 20 3"/><path d="M16 7l3 3M13.5 9.5l2.5 2.5"/></svg>Lend a spare key</a>
+  <a href="/lend">Lend a spare key</a>
   <a class="alt" href="#board">Who's holding one</a>
  </div>
+ </div>
+ <div class="hero-key" aria-hidden="true"><svg viewBox="0 0 300 380" role="img">
+ <rect x="118" y="34" width="118" height="15" rx="7" style="fill:var(--brass-bright)"/>
+ <circle cx="242" cy="41" r="17" style="fill:var(--brass-light)"/>
+ <ellipse cx="128" cy="86" rx="34" ry="46" fill="none" style="stroke:var(--brass-light)" stroke-width="9"/>
+ <g transform="rotate(7 105 210)">
+  <ellipse cx="105" cy="215" rx="72" ry="118" style="fill:var(--brass)"/>
+  <ellipse cx="105" cy="215" rx="58" ry="104" fill="none" style="stroke:var(--brass-dark)" stroke-width="2.5"/>
+  <circle cx="105" cy="128" r="11" style="fill:var(--walnut-deep)"/>
+  <text x="105" y="205" text-anchor="middle" font-size="21" style="fill:var(--engrave);font-family:var(--sans)">No. 01</text>
+  <text x="105" y="252" text-anchor="middle" font-size="40" font-weight="600" style="fill:var(--engrave);font-family:var(--serif)">Maya</text>
+  <text x="105" y="284" text-anchor="middle" font-size="17" style="fill:var(--engrave);font-family:var(--sans)">back Sunday</text>
+ </g>
+ <g transform="rotate(11 218 200)">
+  <circle cx="218" cy="130" r="36" fill="none" style="stroke:var(--brass)" stroke-width="13"/>
+  <rect x="211" y="160" width="14" height="172" rx="7" style="fill:var(--brass)"/>
+  <rect x="225" y="276" width="28" height="13" rx="4" style="fill:var(--brass)"/>
+  <rect x="225" y="306" width="21" height="13" rx="4" style="fill:var(--brass)"/>
+ </g></svg></div>
 </div>
 <section class="hero" id="hero" aria-live="polite"></section>
 
@@ -1389,8 +1403,8 @@ column-gap:40px;align-items:start}
 <!--/page-->
 <!--page:rooms-->
 <section class="board-panel" aria-label="Rooms in this house">
- <div class="sec-head"><h2>Rooms in this house</h2>
- <span class="meta">who can open what, right now</span></div>
+ <div class="sec-head"><h2>Who can open what</h2>
+ <span class="meta">right now</span></div>
  <div class="room-grid" id="roomgrid"><div class="skeleton">Labelling the hooks…</div></div>
  <div class="locked">
   <h3>Never lent, to anyone</h3>
@@ -1421,7 +1435,7 @@ the agreed fee locks onto this key board and into the house notebook.
 Her floor is guarded in code; she will not cross it for any argument.</p>
 <div class="price-row"><span class="price" id="haggle-price">$120</span>
 <span class="opened" id="haggle-opened">Rosa opened at $120</span>
-<span class="pill scheduled-p" id="haggle-status">HAGGLING</span></div>
+<span class="pill scheduled-p" id="haggle-status">Haggling</span></div>
 <div class="agreed" id="haggle-agreed" aria-live="polite"></div>
 <div id="haggle-reply">Rosa is waiting…</div>
 <div class="patiencebar" aria-hidden="true"><div id="haggle-patience" style="width:100%"></div></div>
@@ -1510,7 +1524,7 @@ function toast(text){const t=$("toast");if(!t||!text)return;t.textContent=text;
  toastTimer=setTimeout(()=>t.classList.remove("show"),5200);}
 function say(text){toast(text);["msg","msg-board","msg-notebook"].forEach(id=>{
  if(has(id))$(id).textContent=text;});}
-const STATUS={active:"KEY OUT",scheduled:"NOT YET",expired:"KEY BACK — time up",revoked:"KEY BACK — taken early"};
+const STATUS={active:"Key out",scheduled:"Not yet",expired:"Key back, time up",revoked:"Key back, taken early"};
 const ROLE_LABEL={cat_sitter:"Cat sitter",cleaner:"Cleaner",guest:"Guest",
 flatmate:"Roommate",landlord:"Landlord",custom:"Someone else"};
 const NOTEBOOK={key_lent:"Spare key lent",key_expired_taken_back:"Key back — time up",
@@ -1612,22 +1626,23 @@ async function refreshInner(){
    <span class="meta">${esc(k.workos_action||"")}</span><br>
    Ask as ${esc(k.person)} below — the agent will say no now.</p>`).join("");
  }else{hero.className="hero";hero.innerHTML="";}}
- if(has("hooks"))$("hooks").innerHTML=BOARD.keys.length?BOARD.keys.map(k=>{
+ if(has("hooks"))$("hooks").innerHTML=BOARD.keys.length?BOARD.keys.map((k,ki)=>{
   const c=countdown(k);return `
   <article class="key ${k.status_now}">
+   <span class="ring" aria-hidden="true"></span>
+   <p class="tagno">No. ${String(ki+1).padStart(2,"0")}</p>
    <div class="top">
-    <span class="avatar" style="background:${tintFor(k.person)}">${esc(initials(k.person))}</span>
     <span class="who"><b>${esc(k.person)}</b>
      <span class="meta">${esc(k.role_label)}</span></span>
     <span class="pill ${k.status_now}-p">${STATUS[k.status_now]}</span></div>
    <p class="countdown${c.urgent?" urgent":""}">${esc(c.big)}<span>${esc(c.small)}</span></p>
-   <div class="rooms">Rooms on this key:
-    <span class="room-tags">${k.resource_labels.map(r=>`<span>${esc(r)}</span>`).join("")}</span>
+   <div class="rooms">Rooms on this key<br>
+    <span class="room-tags">${k.resource_labels.map(r=>`<span>${esc(r)}</span>`).join("")}</span><br>
    ${k.note?`<span class="meta">“${esc(k.note)}”</span><br>`:""}
    <span class="meta">${esc(k.workos_role_assignment||"")}</span></div>
    ${k.stamp
-     ?`<div style="margin-top:10px"><span class="stamp">${esc(k.stamp)}</span>
-       <span class="meta"> ${esc(k.workos_action||"")}</span></div>`:""}
+     ?`<div><span class="stamp">${esc(k.stamp)}</span><br>
+       <span class="meta">${esc(k.workos_action||"")}</span></div>`:""}
    <div class="actions">
    ${k.status_now==="active"||k.status_now==="scheduled"
      ?`<button class="takeback" data-take="${esc(k.id)}">Take this key back now</button>`:""}
@@ -1655,13 +1670,14 @@ async function refreshInner(){
    :coming.length?`Lent to ${esc(coming[0].person)} from ${esc(coming[0].starts_on)}`
    :"Nobody has this on a key";
   return `<div class="room-tile ${meta.tint}">
+   <span class="ring" aria-hidden="true"></span>
    <span class="ricon"><svg viewBox="0 0 24 24">${meta.icon}</svg></span>
    <span><b>${meta.label}</b><span class="rstate">${state}</span></span></div>`;
  }).join("");
  if(has("lockedlist"))$("lockedlist").innerHTML=LOCKED.map(([name,sub])=>`<li>
   <svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/>
   <path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
-  ${name} <span class="meta">${sub}</span><span>NO KEY</span></li>`).join("");
+  ${name} <span class="meta">${sub}</span><span>no key</span></li>`).join("");
  const as=$("as"), keep=as?as.value:"";
  if(as&&MODE==="workos"&&!PIN_FALLBACK){
   $("aslabel").style.display="none";
@@ -1712,12 +1728,8 @@ function renderRooms(){
   const on=preset.includes(room);
   return `<label class="room-pick ${meta.tint}">
    <input type="checkbox" value="${room}" ${on?"checked":""}>
-   <span class="tick"><svg viewBox="0 0 24 24"><path d="M4 12.5 9.5 18 20 6.5"/></svg></span>
-   <span class="ricon" style="width:42px;height:42px;border-radius:14px;
-    background:rgba(255,253,248,.75);display:grid;place-items:center">
-    <svg viewBox="0 0 24 24" style="width:23px;height:23px;stroke:#3a4a3f;fill:none;
-     stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round">${meta.icon}</svg></span>
-   <span><b style="font-size:15.5px;display:block">${meta.label}</b>
+   <span class="ricon"><svg viewBox="0 0 24 24">${meta.icon}</svg></span>
+   <span><b>${meta.label}</b>
     <span class="meta">${meta.sub}</span><br>
     <span class="onoff">${on?"On this key":"Not on this key"}</span></span>
   </label>`;}).join("");
@@ -1791,7 +1803,7 @@ function renderHaggle(lp){
  $("haggle-opened").textContent=`Rosa opened at ${dollars(lp.start_price)}`+
   (lp.round?` · round ${lp.round}`:"")+(lp.status==="haggling"?` · patience ${lp.patience}`:"");
  const pill=$("haggle-status");
- pill.textContent=lp.status==="deal"?"DEAL LOCKED":lp.status==="closed"?"HAGGLE CLOSED":"HAGGLING";
+ pill.textContent=lp.status==="deal"?"Deal locked":lp.status==="closed"?"Haggle closed":"Haggling";
  pill.className="pill "+(lp.status==="deal"?"active-p":lp.status==="closed"?"expired-p":"scheduled-p");
  const agreed=$("haggle-agreed");
  if(lp.agreed_fee!=null){
@@ -1909,14 +1921,14 @@ PAGE_ROUTES = {v["path"]: k for k, v in PAGES.items()}
 PAGE_ROUTES["/haggle"] = "haggle"  # friendly alias, canonical is /haggle-fee
 
 FAVICON_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-<rect width="64" height="64" rx="12" fill="#46301e"/>
-<circle cx="20" cy="20" r="4" fill="#2e1f12"/><circle cx="44" cy="20" r="4" fill="#2e1f12"/>
-<circle cx="20" cy="44" r="4" fill="#2e1f12"/><circle cx="44" cy="44" r="4" fill="#2e1f12"/>
-<g transform="rotate(-8 32 34)"><rect x="17" y="14" width="30" height="40" rx="7"
- fill="#fdf6e3" stroke="#c99b3f" stroke-width="3"/>
-<circle cx="32" cy="22" r="4.5" fill="#46301e" stroke="#c99b3f" stroke-width="2.5"/>
-<circle cx="32" cy="38" r="5" fill="none" stroke="#a87c2a" stroke-width="3"/>
-<path d="M35.5 41.5 42 48" stroke="#a87c2a" stroke-width="3" stroke-linecap="round"/></g>
+<rect width="64" height="64" fill="#33200f"/>
+<rect x="26" y="6" width="26" height="6" rx="3" fill="#dcb45e"/>
+<circle cx="54" cy="9" r="5" fill="#eed49a"/>
+<ellipse cx="30" cy="38" rx="17" ry="24" fill="#c39a45"/>
+<ellipse cx="30" cy="38" rx="13" ry="20" fill="none" stroke="#8a6414" stroke-width="2"/>
+<circle cx="30" cy="22" r="3.5" fill="#33200f"/>
+<text x="30" y="46" text-anchor="middle" font-family="Georgia,serif" font-size="17"
+ font-weight="600" fill="#3a270e">01</text>
 </svg>"""
 
 OG_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630">

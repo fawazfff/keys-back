@@ -360,7 +360,7 @@ class HttpTests(unittest.TestCase):
     def test_page_board_and_evidence(self):
         status, page = self.call("/")
         self.assertEqual(status, 200)
-        self.assertIn("KEYS BACK", page)
+        self.assertIn("Keys Back", page)
         self.assertIn("Demo house", page)  # banner set by JS, household words
         status, board = self.call("/api/board")
         board = json.loads(board)

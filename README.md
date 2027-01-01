@@ -39,26 +39,26 @@ with the standalone Last Price game — the shared launcher proxies that
 app at `/last-price`, while Keys Back (including this module) stays at
 `/` with root-relative paths. See "Last Price fee haggle" below.
 
-## Design: the spare-key board by the front door
+## Design: the hotel key wall
 
-The UI is the physical thing the product replaces: a walnut pegboard by
-the front door. Each borrower is a brass key tag hanging on a hook —
-name, role, a plain countdown ("Back in 2 days", last day underneath),
-the rooms on that key, and Take-back / Ask-as actions on the tag itself.
-Returned keys stay on the board dimmed with the red **KEY BACK** stamp.
-Rooms are labelled hook plates on the same board; the alarm, documents
-drawer and family photos sit in a dashed "Never lent" strip with NO KEY
-plates, because no spare key can include them. The lend form's room
-picker uses the same hook plates (tap to put a room on the key), Rosa's
-fee haggle is a note pinned by the door, and the house notebook is a
-ruled ledger. Serif display type, brass plaques for nav, warm wall
-cream — deliberately nothing like the Last Price stall sharing the
-Sprite. Responsive: on desktop the board gets the whole wall (problem
-and counters left, pegboard tags right, rooms as a four-across plate
-grid, notebook ledger in two columns; tablet in between), phone keeps
-the single column. Flat colour, press feedback, skeleton tags while
-the board loads, and a retry banner if it cannot. All functionality,
-ids, APIs, roles and the self-revoke sweep are unchanged by the design.
+The interface is the wall itself (copied from Pinterest references of a
+hotel key wall and a single brass key on a hook, with sparse Swiss
+editorial type): a dark walnut panel with plank seams and offset black
+holes fills the page, and every borrower is an oval brass tag engraved
+with its number, name, role, countdown and rooms, hanging from a brass
+hook peg and ring in rows — not cards in a grid. Returned tags go dull
+with the red **KEY BACK** stamp. The board opens with sparse type beside
+one big brass key and oval tag with lots of empty panel around it.
+Rooms are smaller oval tags on the same wall; the alarm, documents
+drawer and family photos sit below as empty hooks marked "no key",
+because no spare key can include them. The lend form's room picker uses
+the same oval tags (bright brass when on the key, dark panel when not),
+forms and Rosa's fee haggle sit on flat cream sheets, and the house
+notebook is a ruled ledger. Cormorant Garamond for engraved names and
+headlines, Space Grotesk for everything else, warm brass and walnut
+throughout. Desktop shows four tags across, tablet two, phone one;
+all functionality, ids, APIs, roles and the self-revoke sweep are
+unchanged by the design.
 
 ## Last Price fee haggle (integrated)
 
